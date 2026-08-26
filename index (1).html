@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Thomas Street Construction | Decks · Doors · Inspections</title>
+<style>
+  :root{
+    --steel:#4a6b82;
+    --steel-dark:#324a5a;
+    --black:#151515;
+    --wood:#8a5a34;
+    --wood-light:#c99a68;
+    --paper:#f2ede4;
+    --line:#3a3a3a;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html{scroll-behavior:smooth;}
+  body{
+    font-family:'Georgia', 'Iowan Old Style', serif;
+    background:var(--black);
+    color:var(--paper);
+    line-height:1.5;
+  }
+  .utility{font-family:'Courier New', monospace; letter-spacing:.08em; text-transform:uppercase;}
+
+  /* HEADER */
+  header{
+    background:var(--black);
+    border-bottom:3px solid var(--wood);
+    position:sticky; top:0; z-index:50;
+  }
+  .header-inner{
+    max-width:1100px;margin:0 auto;
+    display:flex;align-items:center;justify-content:space-between;
+    padding:18px 24px;
+  }
+  .brand{
+    font-size:1.4rem; font-weight:bold; color:var(--paper);
+    letter-spacing:.03em;
+  }
+  .brand span{color:var(--wood-light);}
+  nav{display:flex;gap:4px;flex-wrap:wrap;}
+  nav button{
+    background:none;border:1px solid var(--steel);
+    color:var(--paper); padding:9px 18px;
+    font-family:'Courier New', monospace; font-size:.82rem;
+    letter-spacing:.08em; text-transform:uppercase;
+    cursor:pointer; transition:.2s;
+  }
+  nav button:hover{background:var(--steel-dark);}
+  nav button.active{background:var(--steel); border-color:var(--steel); color:var(--black); font-weight:bold;}
+
+  /* HERO */
+  .hero{
+    background:linear-gradient(180deg, var(--steel-dark) 0%, var(--black) 100%);
+    padding:70px 24px 50px;
+    text-align:center;
+    border-bottom:1px solid var(--line);
+  }
+  .hero h1{
+    font-size:clamp(2rem,5vw,3.2rem);
+    max-width:760px;margin:0 auto 14px;
+    color:var(--paper);
+  }
+  .hero p{
+    max-width:560px;margin:0 auto;
+    color:#cfd8de; font-size:1.05rem;
+  }
+  .plank-rule{
+    width:120px;height:4px;margin:22px auto 0;
+    background:repeating-linear-gradient(90deg, var(--wood) 0 14px, var(--wood-light) 14px 16px);
+  }
+
+  main{max-width:1100px;margin:0 auto;padding:50px 24px 80px;}
+  section.tab{display:none;}
+  section.tab.active{display:block; animation:fade .35s ease;}
+  @keyframes fade{from{opacity:0; transform:translateY(6px);} to{opacity:1;transform:translateY(0);}}
+
+  .section-grid{
+    display:grid; grid-template-columns:1.1fr .9fr; gap:44px;
+    align-items:start;
+  }
+  @media(max-width:800px){.section-grid{grid-template-columns:1fr;}}
+
+  .section-grid h2{
+    font-size:2rem; color:var(--paper); margin-bottom:6px;
+  }
+  .eyebrow{
+    font-family:'Courier New',monospace; color:var(--wood-light);
+    letter-spacing:.14em; text-transform:uppercase; font-size:.78rem;
+    margin-bottom:10px; display:block;
+  }
+  .lede{color:#d8dde0; font-size:1.05rem; margin-bottom:24px;}
+  ul.features{list-style:none;}
+  ul.features li{
+    padding:12px 0 12px 26px; border-bottom:1px solid var(--line);
+    position:relative; color:#e4e4e4;
+  }
+  ul.features li:before{
+    content:"▪"; color:var(--wood-light); position:absolute; left:0;
+  }
+
+  /* LSI callout on inspections tab */
+  .lsi-box{
+    margin-top:28px; padding:20px 22px;
+    background:#0f1e14; border:1px solid #2c4a35;
+    border-left:4px solid #3b7a4d;
+  }
+  .lsi-box h4{color:#a8d7b4; font-family:'Courier New',monospace; letter-spacing:.06em; margin-bottom:8px;}
+  .lsi-box p{color:#c7d8cb; font-size:.95rem;}
+
+  /* FORM */
+  .form-card{
+    background:#1c1c1c; border:1px solid var(--line);
+    padding:30px; border-top:4px solid var(--steel);
+  }
+  .form-card h3{color:var(--paper); margin-bottom:4px;}
+  .form-card .sub{color:#9fa8ad; font-size:.9rem; margin-bottom:20px;}
+  .form-row{margin-bottom:16px;}
+  label{
+    display:block; font-family:'Courier New',monospace; font-size:.75rem;
+    letter-spacing:.06em; text-transform:uppercase; color:var(--wood-light);
+    margin-bottom:6px;
+  }
+  input, textarea, select{
+    width:100%; padding:11px 12px; background:#111;
+    border:1px solid #3a3a3a; color:var(--paper);
+    font-family:Georgia, serif; font-size:.95rem;
+  }
+  input:focus, textarea:focus, select:focus{
+    outline:2px solid var(--steel); border-color:var(--steel);
+  }
+  textarea{resize:vertical; min-height:100px;}
+  button.submit{
+    width:100%; padding:14px; background:var(--wood);
+    color:#1a1208; border:none; font-family:'Courier New',monospace;
+    letter-spacing:.08em; text-transform:uppercase; font-weight:bold;
+    font-size:.85rem; cursor:pointer; transition:.2s; margin-top:6px;
+  }
+  button.submit:hover{background:var(--wood-light);}
+  .form-note{font-size:.78rem; color:#7c8388; margin-top:12px;}
+  .success-msg{
+    display:none; background:#173a26; border:1px solid #2f6b45;
+    color:#bfe6cc; padding:14px 16px; margin-top:16px; font-size:.9rem;
+  }
+
+  footer{
+    border-top:1px solid var(--line); padding:26px 24px;
+    text-align:center; color:#767b7e; font-size:.85rem;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="brand">THOMAS STREET <span>CONSTRUCTION</span></div>
+    <nav>
+      <button class="tab-btn active" data-tab="decks">Decks</button>
+      <button class="tab-btn" data-tab="doors">Front Doors</button>
+      <button class="tab-btn" data-tab="inspections">Inspections</button>
+    </nav>
+  </div>
+</header>
+
+<div class="hero">
+  <span class="eyebrow utility">West Michigan · Licensed &amp; Hands-On</span>
+  <h1>Built by someone who's held every tool on the job site.</h1>
+  <p>Decks, front entry replacements, and inspection-grade quality — done right the first time.</p>
+  <div class="plank-rule"></div>
+</div>
+
+<main>
+
+  <!-- DECKS -->
+  <section id="decks" class="tab active">
+    <div class="section-grid">
+      <div>
+        <span class="eyebrow">Outdoor Living</span>
+        <h2>Decks built to outlast the mortgage.</h2>
+        <p class="lede">From a simple platform deck to a multi-level outdoor living space, every deck is framed for real Michigan weather — freeze-thaw, snow load, and years of cookouts.</p>
+        <ul class="features">
+          <li>Composite, PVC, or natural wood decking — we'll help you pick what fits your budget and maintenance appetite</li>
+          <li>Proper footings and ledger flashing so it's still solid in 15 years, not 5</li>
+          <li>Railing, stairs, built-in seating, and lighting packages</li>
+          <li>Straightforward labor-and-materials quotes — no surprise change orders</li>
+        </ul>
+      </div>
+      <div id="form-decks-slot"></div>
+    </div>
+  </section>
+
+  <!-- DOORS -->
+  <section id="doors" class="tab">
+    <div class="section-grid">
+      <div>
+        <span class="eyebrow">Entry &amp; Curb Appeal</span>
+        <h2>A front door is the first handshake your house gives.</h2>
+        <p class="lede">Old, drafty, or just dated — we install and trim out entry doors that seal properly and look like they belong on the house.</p>
+        <ul class="features">
+          <li>Fiberglass, steel, or wood door systems — sourced from major brands or supplied by you</li>
+          <li>Full frame replacement when the old one's rotted or out of square, not just a slap-in swap</li>
+          <li>Proper flashing and weatherproofing so you're not paying for it in your heating bill</li>
+          <li>Sidelights, transoms, and hardware upgrades available</li>
+        </ul>
+      </div>
+      <div id="form-doors-slot"></div>
+    </div>
+  </section>
+
+  <!-- INSPECTIONS -->
+  <section id="inspections" class="tab">
+    <div class="section-grid">
+      <div>
+        <span class="eyebrow">Peace of Mind</span>
+        <h2>Know what you're building on — or buying.</h2>
+        <p class="lede">Every Thomas Street project is built to a standard that would pass its own inspection. If you want a formal inspection, that side of the business runs separately.</p>
+        <ul class="features">
+          <li>Pre-project structural and envelope checks before we start your deck or door install</li>
+          <li>Punch-list walkthroughs at project completion</li>
+          <li>Referrals for full home inspections through our sister company</li>
+        </ul>
+        <div class="lsi-box">
+          <h4>LEVEL STANDARD INSPECTIONS</h4>
+          <p>For full residential home inspections — including thermal imaging, new construction inspections, and bank draw inspections — that's handled by our sister company, Level Standard Inspections (LSI). Mention Thomas Street and we'll connect you.</p>
+        </div>
+      </div>
+      <div id="form-inspections-slot"></div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  Thomas Street Construction LLC &nbsp;·&nbsp; West Michigan &nbsp;·&nbsp; Decks · Front Doors · Inspections
+</footer>
+
+<template id="form-template">
+  <div class="form-card">
+    <h3>Get a quote</h3>
+    <p class="sub">Tell us about your project — we'll follow up directly.</p>
+    <form class="quote-form" action="https://formsubmit.co/ajax/YOUR_EMAIL@example.com" method="POST">
+      <input type="hidden" name="project_type" class="project-type-field">
+      <input type="hidden" name="_subject" class="subject-field" value="New quote request">
+      <input type="hidden" name="_template" value="table">
+      <div class="form-row">
+        <label for="name">Name</label>
+        <input type="text" id="name" name="name" required>
+      </div>
+      <div class="form-row">
+        <label for="phone">Phone</label>
+        <input type="tel" id="phone" name="phone" required>
+      </div>
+      <div class="form-row">
+        <label for="email">Email</label>
+        <input type="email" id="email" name="email" required>
+      </div>
+      <div class="form-row">
+        <label for="address">Project Address</label>
+        <input type="text" id="address" name="address" required>
+      </div>
+      <div class="form-row">
+        <label for="details">Project Details</label>
+        <textarea id="details" name="details" placeholder="What are you looking to get done, timeline, budget range, etc." required></textarea>
+      </div>
+      <button type="submit" class="submit">Send Request</button>
+      <p class="form-note">We reply within 1–2 business days. No spam, ever.</p>
+    </form>
+    <div class="success-msg">Thanks — your request is in. We'll be in touch shortly.</div>
+  </div>
+</template>
+
+<script>
+  // Wire up tabs
+  const tabBtns = document.querySelectorAll('.tab-btn');
+  const tabs = document.querySelectorAll('section.tab');
+  tabBtns.forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      tabBtns.forEach(b=>b.classList.remove('active'));
+      tabs.forEach(t=>t.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById(btn.dataset.tab).classList.add('active');
+    });
+  });
+
+  // Clone the form into each tab's slot, tagging project type
+  const template = document.getElementById('form-template');
+  const slots = [
+    {id:'form-decks-slot', type:'Deck'},
+    {id:'form-doors-slot', type:'Front Door'},
+    {id:'form-inspections-slot', type:'Inspection Referral'}
+  ];
+  slots.forEach(slot=>{
+    const clone = template.content.cloneNode(true);
+    clone.querySelector('.project-type-field').value = slot.type;
+    clone.querySelector('.subject-field').value = 'New ' + slot.type + ' quote request';
+    document.getElementById(slot.id).appendChild(clone);
+  });
+
+  // Handle submit via fetch so we can show a success message without leaving the page
+  document.addEventListener('submit', function(e){
+    if(!e.target.classList.contains('quote-form')) return;
+    e.preventDefault();
+    const form = e.target;
+    const data = new FormData(form);
+    fetch(form.action, {
+      method:'POST',
+      body:data,
+      headers:{'Accept':'application/json'}
+    }).then(res=>{
+      if(res.ok){
+        form.style.display='none';
+        form.parentElement.querySelector('.success-msg').style.display='block';
+      } else {
+        alert('Something went wrong sending your request — please call or email us directly.');
+      }
+    }).catch(()=>{
+      alert('Something went wrong sending your request — please call or email us directly.');
+    });
+  });
+</script>
+
+</body>
+</html>
