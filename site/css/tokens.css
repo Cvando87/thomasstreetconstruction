@@ -1,0 +1,67 @@
+/* Thomas Street Construction — Workshop Navy tokens */
+:root {
+  --c-navy:        #1B2A41;
+  --c-navy-deep:   #131E30;
+  --c-navy-soft:   #24364F;
+  --c-brass:       #AD8B55;
+  --c-brass-light: #C7A977;
+  --c-brass-text:  #7D6134;
+  --c-slate:       #6B7480;
+  --c-slate-text:  #5B636E;
+  --c-black:       #1E1E1E;
+  --c-body:        #3A4049;
+  --c-olive:       #55603A;
+  --c-white:       #FFFFFF;
+  --c-paper:       #F6F3EE;
+  --c-stone:       #ECE7DF;
+  --c-line:        #D9D2C6;
+  --c-line-dark:   rgba(255,255,255,.14);
+  --c-on-dark:     #E9ECF0;
+  --c-on-dark-2:   #B9C1CC;
+  --c-on-dark-3:   #9AA4B1;
+  --c-photo:       #C9CCD0;
+  --c-photo-dark:  #3A4657;
+  --c-focus:       #1B2A41;
+  --c-focus-dark:  #C7A977;
+
+  --f-display: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+  --f-ui:      "Jost", "Helvetica Neue", Arial, sans-serif;
+
+  --fs-display: clamp(2.85rem, 1.1rem + 6.2vw, 6rem);
+  --fs-h1:      clamp(2.5rem, 1.4rem + 3.4vw, 4.5rem);
+  --fs-h2:      clamp(2rem, 1.4rem + 1.8vw, 3.25rem);
+  --fs-h3:      clamp(1.25rem, 1.15rem + .4vw, 1.5rem);
+  --fs-quote:   clamp(1.4rem, 1.15rem + 1.1vw, 2rem);
+  --fs-lead:    clamp(1.0625rem, 1rem + .3vw, 1.25rem);
+  --fs-body:    1.0625rem;
+  --fs-small:   .875rem;
+  --fs-xs:      .8125rem;
+  --fs-eyebrow: .6875rem;
+  --tracking-caps: .22em;
+  --tracking-btn:  .16em;
+  --lh-tight: .98;
+  --lh-snug:  1.2;
+  --lh-body:  1.7;
+
+  --s-1: 4px;  --s-2: 8px;  --s-3: 12px; --s-4: 16px; --s-5: 24px;
+  --s-6: 32px; --s-7: 48px; --s-8: 64px; --s-9: 96px; --s-10: 128px;
+  --section-y: clamp(88px, 10vw, 168px);
+  --head-gap:  clamp(28px, 3vw, 48px);
+  --gutter:    clamp(20px, 4.5vw, 64px);
+  --container: 1400px;
+  --tap: 44px;
+
+  --r-0: 0;
+  --r-1: 1px;
+  --r-2: 2px;
+  --r-pill: 999px;
+  --hairline: 1px;
+  --shadow-1: 0 1px 2px rgba(19,30,48,.05), 0 12px 32px rgba(19,30,48,.06);
+  --ease: cubic-bezier(.2,.7,.2,1);
+  --dur: .25s;
+  --dur-slow: .9s;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur: 0s; --dur-slow: 0s; }
+  html { scroll-behavior: auto !important; }
+}
