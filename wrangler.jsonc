@@ -1,0 +1,8 @@
+{
+  "name": "thomasstreetconstruction",
+  "compatibility_date": "2026-12-12",
+  "assets": {
+    "directory": "./site",
+    "not_found_handling": "404-page"
+  }
+}
