@@ -13,7 +13,7 @@
     "veteran": "",
     "since": "",
     "phone": "Confirm phone for site",
-    "review": "Chris to paste the 5-star two-tier deck review word for word, with client attribution",
+    "review": "Chris to paste the two-tier deck client review word for word, with client attribution",
     "materials": "Chris: confirm materials offered",
     "permits": "Answer: Chris to confirm",
     "shop_photo": "Photo needed: Chris in the shop",
@@ -292,7 +292,7 @@
         "We walk the finished work with you before we call it done."
       ]
     ],
-    "review_placeholder": "Client review placeholder. The 5-star two-tier deck review goes here, word for word.",
+    "review_placeholder": "Client review placeholder. The two-tier deck review goes here, word for word.",
     "form_h2": "Tell us about the project.",
     "form_lead": "Share a few details and we will follow up to see whether it is a fit. Most of our work starts around $25,000. If your project is under that, you are still welcome to write; we will read it and be honest about whether we are the right shop.",
     "closing": "We will follow up to see whether it is a fit."

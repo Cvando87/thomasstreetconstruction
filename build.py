@@ -10,6 +10,8 @@ import content as C
 ROOT = Path(__file__).parent
 SITE = ROOT / "site"
 B = C.BUSINESS
+# Production Worker URL. ts-contracting.com still points at Squarespace, and no custom domain is on this Worker.
+SITE_ORIGIN = "https://thomasstreetconstruction.c-vandomelen.workers.dev"
 
 def href(path):
     if not path or path.startswith(("http://", "https://", "mailto:", "tel:", "#")):
@@ -55,8 +57,9 @@ def photo_img(filename, alt, kind="stock", cls=""):
         note = "<!-- PLANNING STUDY: drawing, model, or render. Not a photograph of a finished Thomas Street project. -->"
     return f'{note}<img src="/assets/{folder}/{filename}" alt="{escape(alt)}"{cl}>'
 
-def head(key):
+def head(key, noindex=False):
     title, desc = key if isinstance(key, (tuple, list)) else C.META[key]
+    robots_meta = '<meta name="robots" content="noindex, nofollow">\n' if noindex else ""
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -64,7 +67,7 @@ def head(key):
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{e(title)}</title>
 <meta name="description" content="{escape(desc)}">
-<meta name="robots" content="noindex, nofollow">
+{robots_meta}
 <link rel="icon" href="/assets/favicon.ico" sizes="any">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
@@ -240,10 +243,10 @@ def cta_band(h2, mark=True):
 <p class="signoff-area">{e(B["area_long"])}</p>
 </div></section>"""
 
-def wrap(meta_key, current_path, main, body_class="", over_hero=False):
+def wrap(meta_key, current_path, main, body_class="", over_hero=False, noindex=False):
     classes = " ".join(x for x in (body_class, "has-hero" if over_hero else "page-plain") if x)
     bc = f' class="{classes}"' if classes else ""
-    return head(meta_key) + f"<body{bc}>\n{header(current_path, over_hero=over_hero)}\n<main id=\"main\">\n{main}\n</main>\n{footer()}\n{tail()}"
+    return head(meta_key, noindex=noindex) + f"<body{bc}>\n{header(current_path, over_hero=over_hero)}\n<main id=\"main\">\n{main}\n</main>\n{footer()}\n{tail()}"
 
 def photo_hero(spec, inner, variant=""):
     cls = "hero has-photo" + (f" {variant}" if variant else "")
@@ -312,7 +315,7 @@ def trust_strip():
 <span>Fully insured and owner-led</span>
 </li>
 <li>
-<!-- Can swap to "Google reviews" once the Google Business Profile is live. -->
+<!-- Quote line stays "Free written quotes" until Chris publishes a client review. -->
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4.5" width="14" height="17" rx="2"/><path d="M9 4.5V3h6v1.5"/><path d="M8.8 13l2.2 2.2 4.2-4.4"/></svg>
 <span>Free written quotes</span>
 </li>
@@ -658,7 +661,7 @@ def page_404():
 <h1>{e(P["h1"])}</h1>
 <p class="lead">{e(P["lead"])}</p>
 <p class="btn-row"><a class="btn btn-navy" href="/">Back to the home page</a></p>"""
-    return wrap("notfound", "/404", type_hero(inner), "page-404", over_hero=False)
+    return wrap("notfound", "/404", type_hero(inner), "page-404", over_hero=False, noindex=True)
 
 def write(path, html):
     if path == "/":
@@ -671,13 +674,31 @@ def write(path, html):
     dest.write_text(html)
     return dest
 
+def public_url(path):
+    if path == "/":
+        return SITE_ORIGIN + "/"
+    return SITE_ORIGIN + path.rstrip("/") + "/"
+
+def write_crawl_files(paths):
+    locs = [public_url(p) for p in paths]
+    lines = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    ]
+    lines += [f"  <url><loc>{escape(loc)}</loc></url>" for loc in locs]
+    lines.append("</urlset>")
+    (SITE / "sitemap.xml").write_text("\n".join(lines) + "\n")
+    robots = "User-agent: *\nAllow: /\n\nSitemap: " + SITE_ORIGIN + "/sitemap.xml\n"
+    (SITE / "robots.txt").write_text(robots)
+    (ROOT / "robots.txt").write_text(robots)
+
 def redirect(from_file, to_path):
     html = (
         "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
         "<meta name=\"robots\" content=\"noindex, nofollow\">"
-        f"<meta http-equiv=\"refresh\" content=\"0;url={to_path}\">"
-        f"<link rel=\"canonical\" href=\"{to_path}\"><title>Moved</title></head><body>"
-        f"<p>This page has moved to <a href=\"{to_path}\">{to_path}</a>.</p>\n"
+        f"<meta http-equiv=\"refresh\" content=\"0;url={href(to_path)}\">"
+        f"<link rel=\"canonical\" href=\"{href(to_path)}\"><title>Moved</title></head><body>"
+        f"<p>This page has moved to <a href=\"{href(to_path)}\">{href(to_path)}</a>.</p>\n"
         "</body></html>\n"
     )
     dest = SITE / from_file
@@ -687,23 +708,30 @@ def redirect(from_file, to_path):
 if __name__ == "__main__":
     SITE.mkdir(exist_ok=True)
     written = []
-    written.append(write("/", home()))
-    written.append(write("/services", page_services()))
+    public_paths = []
+
+    def publish(path, html):
+        public_paths.append(path)
+        return write(path, html)
+
+    written.append(publish("/", home()))
+    written.append(publish("/services", page_services()))
     for slug, *rest in C.SERVICES:
         path = rest[3]
-        written.append(write(path, service_page(slug)))
-    written.append(write("/craftsmanship", page_craftsmanship()))
-    written.append(write("/projects", page_projects()))
+        written.append(publish(path, service_page(slug)))
+    written.append(publish("/craftsmanship", page_craftsmanship()))
+    written.append(publish("/projects", page_projects()))
     for pr in C.PROJECTS:
-        written.append(write(f"/projects/{pr['slug']}", page_project_detail(pr)))
+        written.append(publish(f"/projects/{pr['slug']}", page_project_detail(pr)))
     written.append(redirect("portfolio/index.html", "/projects"))
-    written.append(write("/for-designers", page_designers()))
-    written.append(write("/about", page_about()))
-    written.append(write("/start-your-project", page_project()))
-    written.append(write("/start-your-project/thank-you", page_thankyou()))
-    written.append(write("/privacy", page_privacy()))
+    written.append(publish("/for-designers", page_designers()))
+    written.append(publish("/about", page_about()))
+    written.append(publish("/start-your-project", page_project()))
+    written.append(publish("/start-your-project/thank-you", page_thankyou()))
+    written.append(publish("/privacy", page_privacy()))
     written.append(write("/404", page_404()))
     written.append(redirect("decks-entries.html", "/services/decks-and-entries"))
+    write_crawl_files(public_paths)
     data = {k: getattr(C, k) for k in (
         "BUSINESS", "OPEN", "META", "NAV", "SERVICES", "HOME", "FORM",
         "GALLERY_FILTERS", "GALLERY", "PROJECTS", "DECKS", "SERVICE_PAGES", "PAGES",
