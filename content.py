@@ -115,14 +115,14 @@ HOME = {
     "intro": "We take on custom decks and front entries, precise framing and new construction of custom homes and additions, high-end interiors and remodels, and the millwork, tile, and stone that give a house its character. The work is built in our own shop, or finished there, so the details belong to the house.",
     "credentials": ["20 years of fine finish work", "Hand-built violins and cellos", "Our own milling shop for custom cabinetry, crown, and interior millwork"],
     "hero_creds": [("20 years", "of fine finish work"), ("A luthier", "hand-built violins & cellos"), ("Pella & Andersen", "certified installer")],
-    "hero_image": ("01-hero-a-bungalow-dusk-lawn.jpg", "A craftsman-style brick home at dusk, with warm windows and a wide lawn"),
+    "hero_image": ("hero-concept-deck-porch.jpg", "A sunlit composite deck and covered porch, an editorial concept"),
     "hero_kicker": "West Michigan · Custom builder",
     "hero_sub": "Custom decks, entries, and interiors for West Michigan homes.",
     "hero_cta": "Request a quote",
     "atmosphere_eyebrow": "Decks, interiors, and custom homes",
     "atmosphere": [
         ("02_066_decks-hero-alt.jpg", "A sunlit composite deck", "g-a", "/services/decks-and-entries", "Decks & Entries", "project"),
-        ("01-pool-deck-full-overview.jpg", "A multi-level composite deck surrounding a pool", "g-b", "/projects/multi-level-pool-deck", "Decks & Entries", "project"),
+        ("04_078_decks-wide.jpg", "A finished composite deck", "g-b", "/projects/deck-and-entry-nov-2026", "Decks & Entries", "project"),
         ("04-newconstruction-suburban-craftsman.jpg", "A craftsman house, shown as atmosphere. Not a Thomas Street project.", "g-c", "/services/new-construction", "New Construction", "stock"),
     ],
     "projects_teaser_eyebrow": "Projects",
@@ -177,22 +177,9 @@ STOCK_DISCLAIMER = "Some photographs are Pexels stock, used as atmosphere. They 
 # Real Thomas Street photographs only. One entry per project; add a new dict to
 # publish a new project index card and /projects/<slug> detail page.
 # Do not put client names or street addresses in title, summary, or alt text.
-# 01-pool-deck-full-overview.jpg is the fascia-corrected wide overview Chris sent
-# in December 2026. Do not swap it for the earlier file from the asset bundle.
+# The four pool-deck images are design renderings, not a completed project.
+# Show them only with a "Design rendering" label, never as a Projects card.
 PROJECTS = [
-    {
-        "slug": "multi-level-pool-deck",
-        "title": "Multi-Level Pool-Surround Composite Deck",
-        "date_label": "2026",
-        "summary": "A finished multi-level composite deck built around a pool, with railings, stairs, and a lattice skirt.",
-        "hero": "01-pool-deck-full-overview.jpg",
-        "photos": [
-            ("01-pool-deck-full-overview.jpg", "Multi-level composite deck surrounding a pool, with railings and a lattice skirt"),
-            ("02-pool-deck-multilevel-lattice.jpg", "Upper and lower levels of the pool-surround deck, with lattice under the rail"),
-            ("03-pool-deck-walkway-railing.jpg", "Walkway and railing on the pool-surround deck"),
-            ("04-pool-deck-exterior-railing.jpg", "Exterior railing along the pool-surround deck"),
-        ],
-    },
     {
         "slug": "composite-deck-rebuild-oct-2026",
         "title": "Composite Deck Rebuild",
@@ -297,7 +284,7 @@ PROJECTS = [
 GALLERY_FILTERS = [("decks-entries", "Decks & Entries"), ("windows-doors", "Windows & Doors"),
                    ("framing", "Deck framing"), ("new-construction", "In progress")]
 GALLERY = [
-    ("decks-entries", "Multi-level composite deck surrounding a pool", "w2 h2", "01-pool-deck-full-overview.jpg", "project"),
+    ("decks-entries", "Design rendering: a multi-level pool-surround deck", "w2", "01-pool-deck-full-overview.jpg", "project"),
     ("decks-entries", "Sunlit tan composite deck", "h2", "02_066_decks-hero-alt.jpg", "project"),
     ("decks-entries", "Grey composite deck and stairs", "", "01_054_decks-hero.jpg", "project"),
     ("decks-entries", "Wide view of a finished composite deck", "w2", "04_078_decks-wide.jpg", "project"),
@@ -375,12 +362,13 @@ SERVICE_PAGES = {
         ],
         "gallery_eyebrow": "Decks & entries",
         "gallery_h2": "Outside work, in photographs.",
-        "gallery_filters": [("decks", "Decks"), ("details", "Details")],
+        "gallery_filters": [("decks", "Decks"), ("concept", "Design renderings"), ("details", "Details")],
+        "gallery_note": "The pool-surround images are design renderings, shown as a concept. They are not a finished Thomas Street project. The other photographs are completed decks and entries.",
         "gallery": [
-            ("decks", "Multi-level composite deck surrounding a pool", "w2", "01-pool-deck-full-overview.jpg", "project"),
-            ("decks", "Upper and lower levels of the pool-surround deck", "", "02-pool-deck-multilevel-lattice.jpg", "project"),
-            ("decks", "Walkway and railing on the pool-surround deck", "", "03-pool-deck-walkway-railing.jpg", "project"),
-            ("decks", "Exterior railing along the pool-surround deck", "", "04-pool-deck-exterior-railing.jpg", "project"),
+            ("concept", "Design rendering: multi-level pool-surround deck", "w2", "01-pool-deck-full-overview.jpg", "project"),
+            ("concept", "Design rendering: upper and lower levels of a pool-surround deck", "", "02-pool-deck-multilevel-lattice.jpg", "project"),
+            ("concept", "Design rendering: walkway and railing", "", "03-pool-deck-walkway-railing.jpg", "project"),
+            ("concept", "Design rendering: exterior railing", "", "04-pool-deck-exterior-railing.jpg", "project"),
             ("decks", "Grey composite deck and stairs", "", "01_054_decks-hero.jpg", "project"),
             ("details", "Detail of a finished composite deck and railing", "", "03_079_decks-detail.jpg", "project"),
             ("decks", "Wide view of a finished composite deck", "w2", "04_078_decks-wide.jpg", "project"),

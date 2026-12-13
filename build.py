@@ -12,7 +12,14 @@ SITE = ROOT / "site"
 B = C.BUSINESS
 
 def href(path):
-    return path
+    if not path or path.startswith(("http://", "https://", "mailto:", "tel:", "#")):
+        return path
+    if path == "/":
+        return "/"
+    last = path.rstrip("/").rpartition("/")[2]
+    if "." in last:
+        return path
+    return path.rstrip("/") + "/"
 
 def e(t):
     return escape(t, quote=False)
@@ -62,7 +69,7 @@ def head(key):
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Jost:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/css/tokens.css">
 <link rel="stylesheet" href="/css/base.css">
 <link rel="stylesheet" href="/css/site.css">
@@ -93,18 +100,20 @@ def header(current_path="/", over_hero=False):
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header{state}"><div class="container hdr">
 <a class="brand" href="/" aria-label="Thomas Street Construction home">
-<img class="logo-light" src="/assets/tsc-logo-horizontal-reverse.svg" alt="Thomas Street Construction" width="250" height="63">
-<img class="logo-dark" src="/assets/tsc-logo-horizontal-fullcolor.svg" alt="Thomas Street Construction" width="250" height="63">
+<img class="logo-mono logo-light" src="/assets/tsc-monogram-white.svg" alt="" width="44" height="44">
+<img class="logo-mono logo-dark" src="/assets/tsc-monogram-fullcolor.svg" alt="" width="44" height="44">
+<img class="logo-full logo-light" src="/assets/tsc-logo-horizontal-reverse.svg" alt="Thomas Street Construction" width="250" height="63">
+<img class="logo-full logo-dark" src="/assets/tsc-logo-horizontal-fullcolor.svg" alt="" width="250" height="63">
 </a>
 <div class="hdr-end">
 <a class="call" href="tel:{B["tel"]}" aria-label="Call Thomas Street Construction at {B["phone_display"]}">{I["phone"]}<span>{B["phone_display"]}</span></a>
 <button class="menu-btn" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-menu">{I["menu"]}</button>
 </div>
-<nav class="main-nav" hidden><ul>{items}</ul></nav>
+<nav class="main-nav" aria-label="Primary"><ul>{items}</ul></nav>
 </div>
 <div class="mobile-menu" id="mobile-menu"><div class="container">
 <ul class="mm-main">{mm}</ul>
-<a class="btn btn-brass btn-block" href="/start-your-project">{C.CTA_PRIMARY}</a>
+<a class="btn btn-brass btn-block" href="{href("/start-your-project")}">{C.CTA_PRIMARY}</a>
 <p class="mm-meta"><a href="tel:{B["tel"]}">{B["phone_display"]}</a>{tag("phone", True)}<br>{e(B["area_short"])}</p>
 </div></div>
 </header>"""
@@ -188,10 +197,10 @@ def footer():
 <p class="ft-mark">Veteran-owned  ·  Since 2010</p>
 </div>
 <div><p class="ft-h">Services</p><ul>{svc}</ul></div>
-<div><p class="ft-h">Company</p><ul><li><a href="/craftsmanship">The Shop</a></li><li><a href="/projects">Projects</a></li><li><a href="/for-designers">For Designers &amp; Architects</a></li><li><a href="/about">About</a></li><li><a href="/start-your-project">{C.CTA_PRIMARY}</a></li></ul></div>
+<div><p class="ft-h">Company</p><ul><li><a href="{href("/craftsmanship")}">The Shop</a></li><li><a href="{href("/projects")}">Projects</a></li><li><a href="{href("/for-designers")}">For Designers &amp; Architects</a></li><li><a href="{href("/about")}">About</a></li><li><a href="{href("/start-your-project")}">{C.CTA_PRIMARY}</a></li></ul></div>
 <div><p class="ft-h">Contact</p><ul><li><a href="mailto:{B["email"]}">{B["email"]}</a></li><li><a href="tel:{B["tel"]}">{B["phone_display"]}</a>{tag("phone", True)}</li><li class="ft-area">{e(B["area_short"])}<br>Office in {B["office"]}</li></ul></div>
 </div>
-<div class="ft-bottom"><span>&copy; 2026 {B["name"]}</span><span>Pella &amp; Andersen certified &middot; <a href="/privacy">Privacy</a></span></div>
+<div class="ft-bottom"><span>&copy; 2026 {B["name"]}</span><span>Pella &amp; Andersen certified &middot; <a href="{href("/privacy")}">Privacy</a></span></div>
 </div></footer>"""
 
 def tail():
@@ -204,7 +213,7 @@ def crumbs(*parts):
         if current:
             bits.append(f'<span aria-current="page">{label}</span>')
         else:
-            bits.append(f'<a href="{path}">{label}</a>')
+            bits.append(f'<a href="{href(path)}">{label}</a>')
     return f'<nav class="crumbs" aria-label="Breadcrumb">{"".join(bits)}</nav>'
 
 def service_rows():
@@ -227,7 +236,7 @@ def cta_band(h2, mark=True):
 {mark_html}
 <h2>{e(h2)}</h2>
 <p class="sec-lead">{e(C.HOME["closing"])}</p>
-<p class="btn-row"><a class="btn btn-navy" href="/start-your-project">{C.CTA_PRIMARY} {I["arrow"]}</a></p>
+<p class="btn-row"><a class="btn btn-navy" href="{href("/start-your-project")}">{C.CTA_PRIMARY} {I["arrow"]}</a></p>
 <p class="signoff-area">{e(B["area_long"])}</p>
 </div></section>"""
 
@@ -262,7 +271,7 @@ def atmosphere_band():
         kind = row[5] if len(row) > 5 else "stock"
         figs.append(
             f'<figure class="{cls}">'
-            f'<a href="{href_s}">'
+            f'<a href="{href(href_s)}">'
             f'<div class="photo">{photo_img(fn, alt, kind)}</div>'
             f'<figcaption>{e(label)}</figcaption>'
             f'</a>'
@@ -279,7 +288,7 @@ def projects_teaser():
     H = C.HOME
     pr = C.PROJECTS[0]
     fn, alt = next((ph for ph in pr["photos"] if ph[0] == pr["hero"]), pr["photos"][0])
-    href_p = f"/projects/{pr['slug']}"
+    href_p = href(f"/projects/{pr['slug']}")
     return f"""<!-- component: ProjectsTeaser -->
 <section id="projects-teaser" class="section projects-teaser reveal">
 <div class="container projects-teaser-grid">
@@ -289,7 +298,7 @@ def projects_teaser():
 <h2>{e(pr["title"])}, {e(pr["date_label"])}</h2>
 <span class="brass-rule" aria-hidden="true"></span>
 <p>{e(pr["summary"])}</p>
-<p class="band-link"><a href="/projects">{e(H["projects_teaser_cta"])} {I["arrow"]}</a></p>
+<p class="band-link"><a href="{href("/projects")}">{e(H["projects_teaser_cta"])} {I["arrow"]}</a></p>
 </div>
 </div>
 </section>"""
@@ -299,16 +308,16 @@ def trust_strip():
 <div class="trust">
 <ul>
 <li>
-<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5.5c0 4.4-3 7.8-7 9.5-4-1.7-7-5.1-7-9.5V6l7-3z"/><path d="M8.8 12l2.3 2.3 4.2-4.6"/></svg>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5.5c0 4.4-3 7.8-7 9.5-4-1.7-7-5.1-7-9.5V6l7-3z"/><path d="M8.8 12l2.3 2.3 4.2-4.6"/></svg>
 <span>Fully insured and owner-led</span>
 </li>
 <li>
 <!-- Can swap to "Google reviews" once the Google Business Profile is live. -->
-<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11L12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/></svg>
-<span>West Michigan artisans</span>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4.5" width="14" height="17" rx="2"/><path d="M9 4.5V3h6v1.5"/><path d="M8.8 13l2.2 2.2 4.2-4.4"/></svg>
+<span>Free written quotes</span>
 </li>
 <li>
-<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="9" r="5"/><path d="M9 13.5L7.5 21l4.5-2.5 4.5 2.5L15 13.5"/></svg>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="9" r="5.5"/><path d="M8.7 13.6L7.5 21.5l4.5-2.6 4.5 2.6-1.2-7.9"/></svg>
 <span>20+ years experience</span>
 </li>
 </ul>
@@ -316,25 +325,40 @@ def trust_strip():
 
 def home():
     H = C.HOME
-    hero_fn, hero_alt, hero_kind = photo_spec(H["hero_image"])
     s0 = H["shop_photos"][0]
     shop_img = photo_img(s0[0], s0[1], s0[2] if len(s0) > 2 else "stock")
+    # Desktop source is an editorial concept. The phone source is a real deck photograph.
+    hero_photo = """<picture>
+<source media="(max-width: 719px)" srcset="/assets/projects/02_066_decks-hero-alt.jpg">
+<!-- Desktop hero is an AI-generated editorial concept, logged in assets/stock/SOURCES.md. It is not a Thomas Street project. The phone image is a Thomas Street deck photograph. -->
+<img src="/assets/stock/hero-concept-deck-porch.jpg" alt="A sunlit composite deck">
+</picture>"""
     return head("home") + f"""<body class="has-hero">
 {header("/", over_hero=True)}
 <main id="main">
 <!-- component: Hero -->
 <section class="hero has-photo hero-home">
-<div class="hero-photo">{photo_img(hero_fn, hero_alt, hero_kind)}</div>
+<div class="hero-photo">{hero_photo}</div>
 <div class="hero-shade" aria-hidden="true"></div>
 <div class="container hero-inner on-dark">
 <p class="hero-kicker">{e(H["hero_kicker"])}</p>
 <h1>{e(H["h1"])}</h1>
 <span class="hero-rule" aria-hidden="true"></span>
 <p class="hero-sub">{e(H["hero_sub"])}</p>
-<p class="hero-cta"><a class="btn btn-brass hero-quote" href="/start-your-project">{e(H["hero_cta"])}</a></p>
+<p class="hero-cta"><a class="btn btn-brass hero-quote" href="{href("/start-your-project")}">{e(H["hero_cta"])}</a></p>
 </div>
 {trust_strip()}
 </section>
+
+<!-- component: ServicesIndex -->
+<section id="services" class="section services-index"><div class="container">
+<div class="sec-head">
+<p class="eyebrow">What we build</p>
+<h2>{e(H["services_h2"])}</h2>
+<p class="sec-lead">{e(H["services_lead"])}</p>
+</div>
+{service_rows()}
+</div></section>
 
 {atmosphere_band()}
 
@@ -346,20 +370,11 @@ def home():
 <h2>{e(H["shop_h2"])}</h2>
 <span class="brass-rule" aria-hidden="true"></span>
 <p>{e(H["shop_lead"])}</p>
-<p class="btn-row"><a class="btn btn-ghost-light" href="/craftsmanship">Visit The Shop {I["arrow"]}</a></p>
+<p class="btn-row"><a class="btn btn-ghost-light" href="{href("/craftsmanship")}">Visit The Shop {I["arrow"]}</a></p>
 </div>
 </section>
 
 {projects_teaser()}
-
-<!-- component: ServicesIndex -->
-<section id="services" class="section services-index reveal"><div class="container">
-<div class="sec-head">
-<p class="eyebrow">Services</p>
-<h2>{e(H["services_h2"])}</h2>
-</div>
-{service_rows()}
-</div></section>
 
 {cta_band(H["signoff_h2"])}
 </main>
@@ -425,15 +440,16 @@ def service_page(slug):
     plan = plan_showcase() if D.get("plan") else ""
     gal = ""
     if D.get("gallery"):
+        note = f'<p class="sec-lead">{e(D["gallery_note"])}</p>' if D.get("gallery_note") else ""
         gal = f"""
-<section id="projects" class="section gallery-sec reveal"><div class="container">
-<div class="sec-head"><p class="eyebrow">{e(D["gallery_eyebrow"])}</p><h2>{e(D["gallery_h2"])}</h2></div>
+<section id="projects" class="section gallery-sec"><div class="container">
+<div class="sec-head"><p class="eyebrow">{e(D["gallery_eyebrow"])}</p><h2>{e(D["gallery_h2"])}</h2>{note}</div>
 {gallery(D.get("gallery_filters") or [], D["gallery"])}
 </div></section>"""
     inner = f"""{crumbs(("Services", "/services", False), (e(D["crumb"]), path, True))}
 <h1>{e(D["h1"])}</h1>
 <p class="lead">{e(D["lead"])}</p>
-<p class="hero-cta"><a class="btn {"btn-ghost-light" if D.get("hero") else "btn-navy"}" href="/start-your-project">{C.CTA_PRIMARY} {I["arrow"]}</a></p>"""
+<p class="hero-cta"><a class="btn {"btn-ghost-light" if D.get("hero") else "btn-navy"}" href="{href("/start-your-project")}">{C.CTA_PRIMARY} {I["arrow"]}</a></p>"""
     if D.get("hero"):
         hero = photo_hero(D["hero"], inner, "hero-page")
         over = True
@@ -495,7 +511,7 @@ def page_projects():
         fn, alt = next((ph for ph in pr["photos"] if ph[0] == pr["hero"]), pr["photos"][0])
         flag = '<p class="proj-flag">Work in progress</p>' if pr.get("process") else ""
         cards.append(
-            f'<a class="proj-card" href="/projects/{pr["slug"]}">'
+            f'<a class="proj-card" href="{href("/projects/" + pr["slug"])}">'
             f'<div class="photo">{photo_img(fn, alt, "project")}</div>'
             f'<div class="proj-card-copy">'
             f'<p class="eyebrow">{e(pr["date_label"])}</p>'
@@ -535,7 +551,7 @@ def page_project_detail(pr):
 <section class="section project-detail reveal"><div class="container">
 <p class="lead">{e(pr["summary"])}</p>
 <div class="proj-gallery gallery">{''.join(figs)}</div>
-<p class="band-link"><a href="/projects">All projects {I["arrow"]}</a></p>
+<p class="band-link"><a href="{href("/projects")}">All projects {I["arrow"]}</a></p>
 </div></section>
 {cta_band("If you have a project in mind, tell us about it.")}"""
     return wrap(meta, path, main, "page-project", over_hero=True)
@@ -550,7 +566,7 @@ def page_designers():
     main = f"""{type_hero(inner)}
 <section class="section reveal"><div class="container">
 <div class="prose">{body}</div>
-<p class="btn-row" style="margin-top:var(--s-7)"><a class="btn btn-navy" href="/start-your-project">{C.CTA_DESIGNERS} {I["arrow"]}</a></p>
+<p class="btn-row" style="margin-top:var(--s-7)"><a class="btn btn-navy" href="{href("/start-your-project")}">{C.CTA_DESIGNERS} {I["arrow"]}</a></p>
 </div></section>
 {plan_showcase()}"""
     return wrap("designers", "/for-designers", main, "page-designers", over_hero=False)

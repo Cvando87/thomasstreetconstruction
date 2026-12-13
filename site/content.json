@@ -206,8 +206,8 @@
       ]
     ],
     "hero_image": [
-      "01-hero-a-bungalow-dusk-lawn.jpg",
-      "A craftsman-style brick home at dusk, with warm windows and a wide lawn"
+      "hero-concept-deck-porch.jpg",
+      "A sunlit composite deck and covered porch, an editorial concept"
     ],
     "hero_kicker": "West Michigan · Custom builder",
     "hero_sub": "Custom decks, entries, and interiors for West Michigan homes.",
@@ -223,10 +223,10 @@
         "project"
       ],
       [
-        "01-pool-deck-full-overview.jpg",
-        "A multi-level composite deck surrounding a pool",
+        "04_078_decks-wide.jpg",
+        "A finished composite deck",
         "g-b",
-        "/projects/multi-level-pool-deck",
+        "/projects/deck-and-entry-nov-2026",
         "Decks & Entries",
         "project"
       ],
@@ -349,8 +349,8 @@
   "GALLERY": [
     [
       "decks-entries",
-      "Multi-level composite deck surrounding a pool",
-      "w2 h2",
+      "Design rendering: a multi-level pool-surround deck",
+      "w2",
       "01-pool-deck-full-overview.jpg",
       "project"
     ],
@@ -461,31 +461,6 @@
     ]
   ],
   "PROJECTS": [
-    {
-      "slug": "multi-level-pool-deck",
-      "title": "Multi-Level Pool-Surround Composite Deck",
-      "date_label": "2026",
-      "summary": "A finished multi-level composite deck built around a pool, with railings, stairs, and a lattice skirt.",
-      "hero": "01-pool-deck-full-overview.jpg",
-      "photos": [
-        [
-          "01-pool-deck-full-overview.jpg",
-          "Multi-level composite deck surrounding a pool, with railings and a lattice skirt"
-        ],
-        [
-          "02-pool-deck-multilevel-lattice.jpg",
-          "Upper and lower levels of the pool-surround deck, with lattice under the rail"
-        ],
-        [
-          "03-pool-deck-walkway-railing.jpg",
-          "Walkway and railing on the pool-surround deck"
-        ],
-        [
-          "04-pool-deck-exterior-railing.jpg",
-          "Exterior railing along the pool-surround deck"
-        ]
-      ]
-    },
     {
       "slug": "composite-deck-rebuild-oct-2026",
       "title": "Composite Deck Rebuild",
@@ -737,35 +712,40 @@
         "Decks"
       ],
       [
+        "concept",
+        "Design renderings"
+      ],
+      [
         "details",
         "Details"
       ]
     ],
+    "gallery_note": "The pool-surround images are design renderings, shown as a concept. They are not a finished Thomas Street project. The other photographs are completed decks and entries.",
     "gallery": [
       [
-        "decks",
-        "Multi-level composite deck surrounding a pool",
+        "concept",
+        "Design rendering: multi-level pool-surround deck",
         "w2",
         "01-pool-deck-full-overview.jpg",
         "project"
       ],
       [
-        "decks",
-        "Upper and lower levels of the pool-surround deck",
+        "concept",
+        "Design rendering: upper and lower levels of a pool-surround deck",
         "",
         "02-pool-deck-multilevel-lattice.jpg",
         "project"
       ],
       [
-        "decks",
-        "Walkway and railing on the pool-surround deck",
+        "concept",
+        "Design rendering: walkway and railing",
         "",
         "03-pool-deck-walkway-railing.jpg",
         "project"
       ],
       [
-        "decks",
-        "Exterior railing along the pool-surround deck",
+        "concept",
+        "Design rendering: exterior railing",
         "",
         "04-pool-deck-exterior-railing.jpg",
         "project"
@@ -933,35 +913,40 @@
           "Decks"
         ],
         [
+          "concept",
+          "Design renderings"
+        ],
+        [
           "details",
           "Details"
         ]
       ],
+      "gallery_note": "The pool-surround images are design renderings, shown as a concept. They are not a finished Thomas Street project. The other photographs are completed decks and entries.",
       "gallery": [
         [
-          "decks",
-          "Multi-level composite deck surrounding a pool",
+          "concept",
+          "Design rendering: multi-level pool-surround deck",
           "w2",
           "01-pool-deck-full-overview.jpg",
           "project"
         ],
         [
-          "decks",
-          "Upper and lower levels of the pool-surround deck",
+          "concept",
+          "Design rendering: upper and lower levels of a pool-surround deck",
           "",
           "02-pool-deck-multilevel-lattice.jpg",
           "project"
         ],
         [
-          "decks",
-          "Walkway and railing on the pool-surround deck",
+          "concept",
+          "Design rendering: walkway and railing",
           "",
           "03-pool-deck-walkway-railing.jpg",
           "project"
         ],
         [
-          "decks",
-          "Exterior railing along the pool-surround deck",
+          "concept",
+          "Design rendering: exterior railing",
           "",
           "04-pool-deck-exterior-railing.jpg",
           "project"
