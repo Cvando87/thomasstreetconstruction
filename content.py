@@ -53,8 +53,8 @@ META = {
                  "Photographs of recent Thomas Street Construction projects in Grand Rapids and West Michigan: decks, entries, windows, and work in progress."),
     "designers": ("For Designers & Architects | Thomas Street Construction",
                   "A West Michigan millwork shop and finish carpentry company that fabricates from plans for designers and architects, serving Grand Rapids, West Michigan, and Florida."),
-    "about": ("About Chris VanDomelen | Thomas Street Construction",
-              "Chris VanDomelen is a finish carpenter and luthier with his own millwork shop, serving Grand Rapids, West Michigan, and Florida."),
+    "about": ("About Us | Thomas Street Construction",
+              "Chris VanDomelen owns and leads Thomas Street Construction from Wayland. Custom decks, framing, additions, millwork, and interiors for West Michigan homes, built so the next builder can respect the work."),
     "project": ("Start Your Project | Thomas Street Construction",
                 "Tell us about your custom deck, entry, remodel, framing, or millwork project in Grand Rapids, West Michigan, or Florida. We will follow up to see if it is a fit."),
     "thankyou": ("Thank You | Thomas Street Construction",
@@ -67,7 +67,7 @@ META = {
 
 NAV = [  # (label, href)  -- Beacon's primary navigation; Services opens the dropdown
     ("The Shop", "/craftsmanship"), ("Services", "/services"), ("Projects", "/projects"),
-    ("Designers & Architects", "/for-designers"), ("About", "/about"),
+    ("Designers & Architects", "/for-designers"), ("About Us", "/about"),
 ]
 CTA_PRIMARY, CTA_SECONDARY = "Start a project", "See projects"
 CTA_DESIGNERS = "Start a Conversation"
@@ -142,9 +142,11 @@ HOME = {
         ("08_074_craft-detail.jpg", "Joinery detail from the shop", "project"),
     ],
     "about": [
-        "Thomas Street Construction LLC is owned by Chris VanDomelen. Chris has spent 20 years in fine finish work. He is a luthier who builds hand-built violins and cellos, and he runs his own milling shop for custom cabinetry, crown, and interior millwork. That bench and that shop are the work of artisans.",
-        "Thomas Street Construction is a shop of West Michigan artisans. The company focuses on custom decks and front entries, custom framing, new construction of custom homes and additions, high-end interiors and remodels, custom millwork, tile and stone, and window and door installation. Chris is Pella and Andersen certified, and certified with the major big-box suppliers for windows and doors. He also performs home inspections, and he holds certifications for tile and custom granite and marble work.",
-        "We work with homeowners, designers, and architects in Grand Rapids and West Michigan, and in Florida. The office is in Wayland.",
+        "Thomas Street Construction LLC is owned and led by Chris VanDomelen. The office is in Wayland. The work is for homes in Grand Rapids and West Michigan, and we also take jobs in Florida.",
+        "Chris has more than 20 years of hands-on carpentry. He runs a custom milling shop, and he builds violins and cellos by hand. That work is joints, grain, and a fit you can feel. He brings that same eye to a deck, a frame, an entry, and a cabinet. This is a shop of West Michigan artisans.",
+        "The crew handles the residential scope: custom decks and entries, structural framing, additions, windows and doors, custom cabinetry and millwork, and interior remodels.",
+        "We take on a wide range of construction. We are selective about how it gets done. We do not take a job that has to be cut short, done wrong, or built to look good for a week and fall apart on the next builder who opens a wall or looks at the framing.",
+        "Every footing, ledger, flashing, joint, and finish is built so another experienced builder, years from now, can respect the work. If we cannot build it that way, we say so.",
     ],
     "about_image": ("shop-carpenter.jpg", "A carpenter at a workbench, standing in for a portrait of Chris in the shop"),
     "process_h2": "From first note to final detail.",
@@ -607,7 +609,7 @@ PAGES = {
         "body": [
             "Custom cabinetry, crown, and interior millwork are built here by artisans, to the room they will live in, not off a catalog page. Cabinets, custom crown, and trim are made so they fit the house they are going into.",
             "Painting is sent to an outside paint shop. A dedicated finish shop gives cabinetry and millwork a more even, durable coat than we can get by spraying on site.",
-            "The instrument bench and the construction shop share a standard: careful layout, honest materials, and details that feel right in the hand. When we build a deck, a front entry, or an interior, we bring that same precision to the job.",
+            "The instrument bench and the construction shop share a standard: careful layout, honest materials, and details that feel right in the hand. We do not build a deck, an entry, or an interior to look good for a week. The next person who opens a wall should be able to respect what they find.",
         ],
         "hero": ("24_083_violin.jpg", "A violin on the bench. Chris builds instruments by hand.", "project"),
         "shop_photos": [
@@ -634,8 +636,22 @@ PAGES = {
         "hero": None,
     },
     "about": {
-        "eyebrow": "About",
-        "h1": "Built by a finish carpenter, in his own shop.",
+        "eyebrow": "About Us",
+        "h1": "Built so the next builder respects it.",
+        "lead": "Thomas Street Construction is Chris VanDomelen’s company. He leads the work from Wayland.",
+        "who_h2": "Who we are.",
+        "who": [
+            "The office is in Wayland. The jobs are homes in Grand Rapids and West Michigan, and we also take work in Florida.",
+            "Chris has more than 20 years of hands-on carpentry. He runs a custom milling shop, and he builds violins and cellos by hand. That work is joints, grain, and a fit you can feel. He brings that same eye to a deck, a frame, an entry, and a cabinet. This is a shop of West Michigan artisans.",
+            "The crew handles the residential scope: custom decks and entries, structural framing, additions, windows and doors, custom cabinetry and millwork, and interior remodels. Chris leads the job. The crew builds it.",
+        ],
+        "standard_h2": "The standard.",
+        "standard_line": "We do not take a job that has to be cut short, done wrong, or built to look good for a week.",
+        "standard": [
+            "Thomas Street handles a wide range of construction. Chris is selective about how the work gets done. We will not build something that falls apart on the next builder who opens a wall or looks at the framing.",
+            "Every footing, ledger, flashing, joint, and finish is built so another experienced builder, years from now, can respect the work. If we cannot build it that way, we say so.",
+        ],
+        "photos_h2": "The bench, and the joinery.",
         "hero": None,
         "photos": [
             ("24_083_violin.jpg", "A violin on the bench. Chris builds instruments by hand.", "project"),

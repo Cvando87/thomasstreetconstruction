@@ -197,7 +197,7 @@ def footer():
 <p class="ft-mark">Veteran-owned  ·  Since 2010</p>
 </div>
 <div><p class="ft-h">Services</p><ul>{svc}</ul></div>
-<div><p class="ft-h">Company</p><ul><li><a href="{href("/craftsmanship")}">The Shop</a></li><li><a href="{href("/projects")}">Projects</a></li><li><a href="{href("/for-designers")}">For Designers &amp; Architects</a></li><li><a href="{href("/about")}">About</a></li><li><a href="{href("/start-your-project")}">{C.CTA_PRIMARY}</a></li></ul></div>
+<div><p class="ft-h">Company</p><ul><li><a href="{href("/craftsmanship")}">The Shop</a></li><li><a href="{href("/projects")}">Projects</a></li><li><a href="{href("/for-designers")}">For Designers &amp; Architects</a></li><li><a href="{href("/about")}">About Us</a></li><li><a href="{href("/start-your-project")}">{C.CTA_PRIMARY}</a></li></ul></div>
 <div><p class="ft-h">Contact</p><ul><li><a href="mailto:{B["email"]}">{B["email"]}</a></li><li><a href="tel:{B["tel"]}">{B["phone_display"]}</a>{tag("phone", True)}</li><li class="ft-area">{e(B["area_short"])}<br>Office in {B["office"]}</li></ul></div>
 </div>
 <div class="ft-bottom"><span>&copy; 2026 {B["name"]}</span><span>Pella &amp; Andersen certified &middot; <a href="{href("/privacy")}">Privacy</a></span></div>
@@ -574,20 +574,29 @@ def page_designers():
 def page_about():
     P = C.PAGES["about"]
     H = C.HOME
-    paras = "".join(f"<p>{e(x)}</p>" for x in H["about"])
-    inner = f"""{crumbs(("About", "/about", True))}
-<p class="eyebrow">{e(P["eyebrow"])}</p>
-<h1>{e(P["h1"])}</h1>"""
+    who = "".join(f"<p>{e(x)}</p>" for x in P["who"])
+    standard = "".join(f"<p>{e(x)}</p>" for x in P["standard"])
     photos = shop_photos(P["photos"]) if P.get("photos") else ""
+    inner = f"""{crumbs(("About Us", "/about", True))}
+<p class="eyebrow">{e(P["eyebrow"])}</p>
+<h1>{e(P["h1"])}</h1>
+<p class="lead">{e(P["lead"])}</p>"""
     main = f"""{type_hero(inner)}
-<section class="section reveal"><div class="container about-split">
-<div class="prose">{paras}
+<section class="section about-who"><div class="container">
+<div class="sec-head"><h2>{e(P["who_h2"])}</h2></div>
+<div class="prose">{who}
 <p class="signoff-mark">Veteran-owned  ·  Since 2010</p>
-<p class="sec-lead">{e(B["area_long"])}</p>
 </div>
 </div></section>
-<section class="section shop-stills reveal"><div class="container">
+<section class="section shop-stills about-photos"><div class="container">
+<div class="sec-head"><h2>{e(P["photos_h2"])}</h2></div>
 {photos}
+<p class="band-link"><a href="{href("/craftsmanship")}">Visit The Shop {I["arrow"]}</a></p>
+</div></section>
+<section class="section about-standard"><div class="container">
+<div class="sec-head"><h2>{e(P["standard_h2"])}</h2></div>
+<p class="standard-line">{e(P["standard_line"])}</p>
+<div class="prose">{standard}</div>
 </div></section>
 {cta_band(H["signoff_h2"])}"""
     return wrap("about", "/about", main, "page-about", over_hero=False)

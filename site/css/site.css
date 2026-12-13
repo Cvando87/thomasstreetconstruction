@@ -67,13 +67,14 @@
   .hdr{height:88px}
   .brand .logo-mono{display:none !important}
   .brand .logo-full.logo-light{display:block;height:58px;max-height:58px;width:auto}
+  .brand .logo-full.logo-dark{display:none}
   .hdr-end{gap:20px}
   .call{font-size:17px;gap:8px}
   .call svg{width:20px;height:20px}
-  .site-header.is-solid .logo-mono.logo-dark{display:none !important}
-  .site-header.is-solid .logo-full.logo-dark{display:block;height:58px;max-height:58px;width:auto}
-  .site-header.menu-open .logo-mono.logo-light{display:none !important}
-  .site-header.menu-open .logo-full.logo-light{display:block;height:58px;max-height:58px;width:auto}
+  .site-header.is-solid .brand .logo-full.logo-light{display:none}
+  .site-header.is-solid .brand .logo-full.logo-dark{display:block;height:58px;max-height:58px;width:auto}
+  .site-header.menu-open .brand .logo-full.logo-dark{display:none}
+  .site-header.menu-open .brand .logo-full.logo-light{display:block;height:58px;max-height:58px;width:auto}
 }
 @media(min-width:800px){
   .hdr-cta{display:flex;align-items:center}
@@ -289,7 +290,10 @@
 .signoff h2{font-size:var(--fs-h2);max-width:16ch;margin:0 0 var(--s-4)}
 .signoff .sec-lead{margin:0 0 var(--s-6);max-width:32em}
 .signoff-area{margin:var(--s-6) 0 0;font-size:var(--fs-small);color:var(--c-slate-text)}
-.about-split .signoff-mark{margin-top:var(--s-7)}
+.about-split .signoff-mark,.about-who .signoff-mark{margin-top:var(--s-7)}
+.about-standard{background:var(--c-stone)}
+.about-standard .standard-line{font-family:var(--f-display);font-weight:500;font-size:clamp(1.75rem,1.3rem + 1.1vw,2.5rem);line-height:1.2;letter-spacing:-.02em;color:var(--c-navy);max-width:16em;margin:0 0 var(--s-6)}
+.about-photos .band-link{margin-top:var(--s-6)}
 
 /* ---- Contact / form page ---- */
 .contact-grid{display:grid;gap:var(--s-8)}
