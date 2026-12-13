@@ -108,7 +108,7 @@ Every interactive element is at least 44 × 44 px at 390 px wide, checked with a
 |---|---|---|
 | Name, Phone, Email, Town | Yes | |
 | Project type | Yes | Decks & entries, Custom framing, New construction, Interiors & remodels, Millwork & cabinetry, Tile, stone & marble, Windows & doors, Home inspection, More than one, Not sure |
-| Budget range | Yes | Note under the field: "Most of our work starts around $25,000." |
+| Budget range | No | The homeowner’s own range: Under $15k, $15k–$25k, $25k–$45k, $45k and up, Not sure yet. No project-minimum note. |
 | Timeline | Yes | |
 | Message | Yes | |
 | Photos | No | 3 file fields, 8 MB total |

@@ -158,11 +158,13 @@ LIGHTBOX = f"""<!-- component: Lightbox -->
 <div class="lb-thumbs" aria-hidden="true"></div>
 </div>"""
 
-def field_select(id_, label, opts, note=""):
+def field_select(id_, label, opts, note="", required=True):
     o = '<option value="">Choose one</option>' + "".join(f"<option>{e(x)}</option>" for x in opts)
     n = f'<small id="{id_}-note">{e(note)}</small>' if note else ""
     described = f' aria-describedby="{id_}-note"' if note else ""
-    return f'<div class="field"><label for="{id_}">{label} <i aria-hidden="true">*</i></label><select id="{id_}" name="{id_}" required{described}>{o}</select>{n}</div>'
+    mark = ' <i aria-hidden="true">*</i>' if required else ' <span class="opt">optional</span>'
+    req = " required" if required else ""
+    return f'<div class="field"><label for="{id_}">{label}{mark}</label><select id="{id_}" name="{id_}"{req}{described}>{o}</select>{n}</div>'
 
 def field_input(id_, label, typ="text", req=True, ph="", ac=""):
     star = ' <i aria-hidden="true">*</i>' if req else ' <span class="opt">optional</span>'
@@ -181,7 +183,7 @@ def form():
 <div class="form-row">{field_input("name","Name",ac="name")}{field_input("phone","Phone","tel",ac="tel")}</div>
 <div class="form-row">{field_input("email","Email","email",ac="email")}{field_input("town","Town",ph=F["town_placeholder"],ac="address-level2")}</div>
 {field_select("project-type","Project type",F["project_types"])}
-<div class="form-row">{field_select("budget","Budget range",F["budgets"],F["budget_note"])}{field_select("timeline","Timeline",F["timelines"])}</div>
+<div class="form-row">{field_select("budget","Budget range",F["budgets"], required=False)}{field_select("timeline","Timeline",F["timelines"])}</div>
 <div class="field"><label for="message">Message <i aria-hidden="true">*</i></label><textarea id="message" name="message" required placeholder="What you want built, and any constraints"></textarea></div>
 {field_input("photo-link","Link to photos","url",req=False,ph="Google Drive, Dropbox, etc.")}
 <button class="btn btn-navy" type="submit">{F["button"]} {I["arrow"]}</button>
