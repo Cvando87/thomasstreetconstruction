@@ -39,10 +39,14 @@ def photo_spec(spec):
 
 def photo_img(filename, alt, kind="stock", cls=""):
     cl = f' class="{cls}"' if cls else ""
-    if kind == "project":
-        return f'<img src="/assets/projects/{filename}" alt="{escape(alt)}"{cl}>'
-    return (f'<!-- STOCK PHOTO: atmospheric image, not a Thomas Street project. Source logged in assets/stock/SOURCES.md -->'
-            f'<img src="/assets/stock/{filename}" alt="{escape(alt)}"{cl}>')
+    folders = {"project": "projects", "planning": "planning", "stock": "stock"}
+    folder = folders.get(kind, "stock")
+    note = ""
+    if kind == "stock":
+        note = "<!-- STOCK PHOTO: atmospheric image, not a Thomas Street project. Source logged in assets/stock/SOURCES.md -->"
+    elif kind == "planning":
+        note = "<!-- PLANNING STUDY: drawing, model, or render. Not a photograph of a finished Thomas Street project. -->"
+    return f'{note}<img src="/assets/{folder}/{filename}" alt="{escape(alt)}"{cl}>'
 
 def head(key):
     title, desc = key if isinstance(key, (tuple, list)) else C.META[key]
@@ -93,7 +97,7 @@ def header(current_path="/", over_hero=False):
 <img class="logo-dark" src="/assets/tsc-logo-horizontal-fullcolor.svg" alt="Thomas Street Construction" width="250" height="63">
 </a>
 <div class="hdr-end">
-<div class="hdr-cta"><a class="btn btn-text" href="/start-your-project">{C.CTA_PRIMARY}</a></div>
+<a class="call" href="tel:{B["tel"]}" aria-label="Call Thomas Street Construction at {B["phone_display"]}">{I["phone"]}<span>{B["phone_display"]}</span></a>
 <button class="menu-btn" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-menu">{I["menu"]}</button>
 </div>
 <nav class="main-nav" hidden><ul>{items}</ul></nav>
@@ -101,7 +105,7 @@ def header(current_path="/", over_hero=False):
 <div class="mobile-menu" id="mobile-menu"><div class="container">
 <ul class="mm-main">{mm}</ul>
 <a class="btn btn-brass btn-block" href="/start-your-project">{C.CTA_PRIMARY}</a>
-<p class="mm-meta"><a href="tel:{B["tel"]}">{B["phone"]}</a>{tag("phone", True)}<br>{e(B["area_short"])}</p>
+<p class="mm-meta"><a href="tel:{B["tel"]}">{B["phone_display"]}</a>{tag("phone", True)}<br>{e(B["area_short"])}</p>
 </div></div>
 </header>"""
 
@@ -128,8 +132,11 @@ def shop_photos(items):
     for row in items:
         fn, alt = row[0], row[1]
         kind = row[2] if len(row) > 2 else "stock"
-        figs.append(f'<figure class="photo">{photo_img(fn, alt, kind)}</figure>')
-    return f'<div class="shop-photos">{"".join(figs)}</div>'
+        figs.append(
+            f'<figure class="photo" data-cat="shop" data-title="{escape(alt)}">{photo_img(fn, alt, kind)}'
+            f'<figcaption>{e(alt)}</figcaption></figure>'
+        )
+    return f'<div class="shop-photos gallery">{"".join(figs)}</div>'
 
 LIGHTBOX = f"""<!-- component: Lightbox -->
 <div class="lightbox" role="dialog" aria-modal="true" aria-label="Project photo viewer">
@@ -182,7 +189,7 @@ def footer():
 </div>
 <div><p class="ft-h">Services</p><ul>{svc}</ul></div>
 <div><p class="ft-h">Company</p><ul><li><a href="/craftsmanship">The Shop</a></li><li><a href="/projects">Projects</a></li><li><a href="/for-designers">For Designers &amp; Architects</a></li><li><a href="/about">About</a></li><li><a href="/start-your-project">{C.CTA_PRIMARY}</a></li></ul></div>
-<div><p class="ft-h">Contact</p><ul><li><a href="mailto:{B["email"]}">{B["email"]}</a></li><li><a href="tel:{B["tel"]}">{B["phone"]}</a>{tag("phone", True)}</li><li class="ft-area">{e(B["area_short"])}<br>Office in {B["office"]}</li></ul></div>
+<div><p class="ft-h">Contact</p><ul><li><a href="mailto:{B["email"]}">{B["email"]}</a></li><li><a href="tel:{B["tel"]}">{B["phone_display"]}</a>{tag("phone", True)}</li><li class="ft-area">{e(B["area_short"])}<br>Office in {B["office"]}</li></ul></div>
 </div>
 <div class="ft-bottom"><span>&copy; 2026 {B["name"]}</span><span>Pella &amp; Andersen certified &middot; <a href="/privacy">Privacy</a></span></div>
 </div></footer>"""
@@ -250,11 +257,13 @@ def type_hero(inner):
 def atmosphere_band():
     H = C.HOME
     figs = []
-    for fn, alt, cls, href_s, label in H["atmosphere"]:
+    for row in H["atmosphere"]:
+        fn, alt, cls, href_s, label = row[:5]
+        kind = row[5] if len(row) > 5 else "stock"
         figs.append(
             f'<figure class="{cls}">'
             f'<a href="{href_s}">'
-            f'<div class="photo">{photo_img(fn, alt)}</div>'
+            f'<div class="photo">{photo_img(fn, alt, kind)}</div>'
             f'<figcaption>{e(label)}</figcaption>'
             f'</a>'
             f'</figure>'
@@ -285,11 +294,29 @@ def projects_teaser():
 </div>
 </section>"""
 
+def trust_strip():
+    return """<!-- component: TrustStrip -->
+<div class="trust">
+<ul>
+<li>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5.5c0 4.4-3 7.8-7 9.5-4-1.7-7-5.1-7-9.5V6l7-3z"/><path d="M8.8 12l2.3 2.3 4.2-4.6"/></svg>
+<span>Fully insured and owner-led</span>
+</li>
+<li>
+<!-- Can swap to "Google reviews" once the Google Business Profile is live. -->
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11L12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/></svg>
+<span>West Michigan artisans</span>
+</li>
+<li>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="9" r="5"/><path d="M9 13.5L7.5 21l4.5-2.5 4.5 2.5L15 13.5"/></svg>
+<span>20+ years experience</span>
+</li>
+</ul>
+</div>"""
+
 def home():
     H = C.HOME
     hero_fn, hero_alt, hero_kind = photo_spec(H["hero_image"])
-    shop_fn, shop_alt, shop_kind = photo_spec(H["shop_photos"][0] + (("stock",) if len(H["shop_photos"][0]) < 3 else ()))
-    # shop_photos items are (fn, alt) stock stills
     s0 = H["shop_photos"][0]
     shop_img = photo_img(s0[0], s0[1], s0[2] if len(s0) > 2 else "stock")
     return head("home") + f"""<body class="has-hero">
@@ -298,13 +325,15 @@ def home():
 <!-- component: Hero -->
 <section class="hero has-photo hero-home">
 <div class="hero-photo">{photo_img(hero_fn, hero_alt, hero_kind)}</div>
-<div class="hero-shade"></div>
+<div class="hero-shade" aria-hidden="true"></div>
 <div class="container hero-inner on-dark">
-<p class="eyebrow hero-kicker">{e(H["hero_kicker"])}</p>
+<p class="hero-kicker">{e(H["hero_kicker"])}</p>
 <h1>{e(H["h1"])}</h1>
 <span class="hero-rule" aria-hidden="true"></span>
 <p class="hero-sub">{e(H["hero_sub"])}</p>
+<p class="hero-cta"><a class="btn btn-brass hero-quote" href="/start-your-project">{e(H["hero_cta"])}</a></p>
 </div>
+{trust_strip()}
 </section>
 
 {atmosphere_band()}
@@ -337,6 +366,35 @@ def home():
 {footer()}
 {tail()}"""
 
+def plan_showcase():
+    P = C.PLAN_SHOWCASE
+    studies = []
+    for fn, alt, cls, kind in P["studies"]:
+        studies.append(
+            f'<figure class="{cls}" data-cat="planning" data-title="{escape(alt)}">'
+            f'<div class="photo">{photo_img(fn, alt, kind)}</div>'
+            f'<figcaption>{e(alt)}</figcaption></figure>'
+        )
+    frames = []
+    for fn, alt in P["framing"]:
+        frames.append(
+            f'<figure data-cat="framing" data-title="{escape(alt)}">'
+            f'<div class="photo">{photo_img(fn, alt, "project")}</div>'
+            f'<figcaption>{e(alt)}</figcaption></figure>'
+        )
+    return f"""<!-- component: PlanShowcase -->
+<section class="section plan-showcase reveal"><div class="container">
+<div class="sec-head">
+<p class="eyebrow">{e(P["eyebrow"])}</p>
+<h2>{e(P["h2"])}</h2>
+<p class="sec-lead">{e(P["lead"])}</p>
+</div>
+<div class="gallery plan-board">{''.join(studies)}</div>
+<h3 class="plan-sub">{e(P["framing_h3"])}</h3>
+<p class="sec-lead plan-note">{e(P["framing_lead"])}</p>
+<div class="gallery plan-photos">{''.join(frames)}</div>
+</div></section>"""
+
 def service_page(slug):
     D = C.SERVICE_PAGES[slug]
     svc = next(s for s in C.SERVICES if s[0] == slug)
@@ -364,6 +422,7 @@ def service_page(slug):
     faq = ""
     for i, (q, a, k) in enumerate(D["faq"]):
         faq += f'<details{" open" if i == 0 else ""}><summary>{e(q)}</summary><p>{e(a)}{tag(k) if k else ""}</p></details>'
+    plan = plan_showcase() if D.get("plan") else ""
     gal = ""
     if D.get("gallery"):
         gal = f"""
@@ -386,6 +445,7 @@ def service_page(slug):
 <div class="sec-head"><p class="eyebrow">The work</p><h2>{e(D["included_h2"])}</h2><p class="sec-lead">{e(D["intro"])}</p></div>
 <ul class="inc-list">{inc}</ul>
 </div></section>
+{plan}
 {gal}
 {mat_sec}
 <section class="section faq-sec reveal"><div class="container faq-grid">
@@ -491,7 +551,8 @@ def page_designers():
 <section class="section reveal"><div class="container">
 <div class="prose">{body}</div>
 <p class="btn-row" style="margin-top:var(--s-7)"><a class="btn btn-navy" href="/start-your-project">{C.CTA_DESIGNERS} {I["arrow"]}</a></p>
-</div></section>"""
+</div></section>
+{plan_showcase()}"""
     return wrap("designers", "/for-designers", main, "page-designers", over_hero=False)
 
 def page_about():
@@ -501,12 +562,16 @@ def page_about():
     inner = f"""{crumbs(("About", "/about", True))}
 <p class="eyebrow">{e(P["eyebrow"])}</p>
 <h1>{e(P["h1"])}</h1>"""
+    photos = shop_photos(P["photos"]) if P.get("photos") else ""
     main = f"""{type_hero(inner)}
 <section class="section reveal"><div class="container about-split">
 <div class="prose">{paras}
 <p class="signoff-mark">Veteran-owned  ·  Since 2010</p>
 <p class="sec-lead">{e(B["area_long"])}</p>
 </div>
+</div></section>
+<section class="section shop-stills reveal"><div class="container">
+{photos}
 </div></section>
 {cta_band(H["signoff_h2"])}"""
     return wrap("about", "/about", main, "page-about", over_hero=False)
@@ -523,7 +588,7 @@ def page_project():
 <div class="contact-copy">
 <ul class="contact-list">
 <li><span>Email</span><a href="mailto:{B["email"]}">{B["email"]}</a></li>
-<li><span>Phone</span><a href="tel:{B["tel"]}">{B["phone"]}</a>{tag("phone", True)}</li>
+<li><span>Phone</span><a href="tel:{B["tel"]}">{B["phone_display"]}</a>{tag("phone", True)}</li>
 <li><span>Service area</span>{e(B["area_long"])}</li>
 </ul>
 </div>
@@ -605,7 +670,7 @@ if __name__ == "__main__":
     data = {k: getattr(C, k) for k in (
         "BUSINESS", "OPEN", "META", "NAV", "SERVICES", "HOME", "FORM",
         "GALLERY_FILTERS", "GALLERY", "PROJECTS", "DECKS", "SERVICE_PAGES", "PAGES",
-        "SERVICE_CARDS", "STOCK_DISCLAIMER",
+        "SERVICE_CARDS", "STOCK_DISCLAIMER", "PLAN_SHOWCASE",
     )}
     data["SERVICES"] = [dict(zip(("slug", "name", "tile_title", "tile_blurb", "path", "body"), s)) for s in C.SERVICES]
     (SITE / "content.json").write_text(json.dumps(data, indent=2, ensure_ascii=False))
