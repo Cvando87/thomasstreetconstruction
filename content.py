@@ -18,7 +18,7 @@ BUSINESS = {
 OPEN = {
     "veteran": "",                   # Veteran-owned: confirmed by Chris, Nov 29, 2026, 7:53 PM Eastern
     "since": "",                     # Since 2010: confirmed by Chris, Nov 29, 2026, 7:53 PM Eastern
-    "phone": "Confirm phone for site",
+    "phone": "",
     "review": "Chris to paste the two-tier deck client review word for word, with client attribution",
     "materials": "Chris: confirm materials offered",
     "permits": "Answer: Chris to confirm",
@@ -158,7 +158,7 @@ HOME = {
     ],
     "review_placeholder": "Client review placeholder. The two-tier deck review goes here, word for word.",
     "form_h2": "Tell us about the project.",
-    "form_lead": "Share a few details and we will follow up to see whether it is a fit. Most of our work starts around $25,000. If your project is under that, you are still welcome to write; we will read it and be honest about whether we are the right shop.",
+    "form_lead": "Share a few details and we will follow up to see whether it is a fit.",
     "closing": "We will follow up to see whether it is a fit.",
 }
 
@@ -166,8 +166,7 @@ FORM = {  # Beacon's Start Your Project form (Netlify Forms)
     "name": "start-your-project", "action": "/start-your-project/thank-you", "button": "Send Your Project",
     "project_types": ["Decks & entries", "Custom framing", "New construction", "Interiors & remodels", "Millwork & cabinetry",
                       "Tile, stone & marble", "Windows & doors", "Home inspection", "More than one", "Not sure"],
-    "budgets": ["Under $25k", "$25k to $50k", "$50k to $100k", "$100k and up", "Not sure yet"],
-    "budget_note": "Most of our work starts around $25,000.",
+    "budgets": ["Under $15k", "$15k–$25k", "$25k–$45k", "$45k and up", "Not sure yet"],
     "timelines": ["As soon as possible", "1 to 3 months", "3 to 6 months", "6 to 12 months", "Just exploring"],
     "town_placeholder": "e.g. Grand Rapids",
 }
@@ -341,7 +340,6 @@ PLAN_SHOWCASE = {
 
 # Shared FAQ lines (Beacon / existing decks copy)
 FAQ_WHERE = ("Where do you work?", "Grand Rapids and West Michigan, with an office in Wayland, plus Florida.", None)
-FAQ_MINIMUM = ("Is there a project minimum?", "Most of our work starts around $25,000. If your project is under that, you are still welcome to write; we will read it and be honest about whether we are the right shop.", None)
 FAQ_PERMITS = ("Do you handle permits?", "", "permits")
 
 # Per-service page content. Body/lead come from Beacon; included lists and extra FAQs are design copy from that language.
@@ -388,9 +386,8 @@ SERVICE_PAGES = {
         ],
         "materials_more": "<strong>Railings:</strong> wood, metal, composite, or cable. <strong>Entry doors:</strong> Pella and Andersen, installed by a certified installer.",
         "faq_h2": "Decks & entries FAQ",
-        "faq": [  # (q, a, open_tag_key)  design copy except the minimum answer (Beacon)
+        "faq": [  # (q, a, open_tag_key)
             FAQ_WHERE,
-            FAQ_MINIMUM,
             ("Can the new deck or entry match my house?", "Yes. We design the proportions, materials, railings, and trim so the new work belongs to the house.", None),
             FAQ_PERMITS,
             ("How long does a custom deck take?", "It depends on size, levels, and materials. We will talk through timing when we follow up on your project.", None),
@@ -419,7 +416,6 @@ SERVICE_PAGES = {
         "faq_h2": "Framing FAQ",
         "faq": [
             FAQ_WHERE,
-            FAQ_MINIMUM,
             ("Is this volume or production framing?", "No. This is custom framing, not volume production. The work is done by a finish carpenter, so the structure is laid out for fine finish work.", None),
             FAQ_PERMITS,
         ],
@@ -447,7 +443,6 @@ SERVICE_PAGES = {
         "faq_h2": "New construction FAQ",
         "faq": [
             FAQ_WHERE,
-            FAQ_MINIMUM,
             ("Do you build production homes?", "No. This page is for custom or high-end new work, not production building.", None),
             FAQ_PERMITS,
         ],
@@ -474,7 +469,6 @@ SERVICE_PAGES = {
         "faq_h2": "Interiors FAQ",
         "faq": [
             FAQ_WHERE,
-            FAQ_MINIMUM,
             ("Do you handle the millwork, tile, and stone together?", "Yes. Millwork, tile, and stone are part of the same job, so the details line up from the cabinets to the shower to the trim.", None),
         ],
         "cta_h2": "Planning an interior or remodel?",
@@ -500,7 +494,6 @@ SERVICE_PAGES = {
         "faq_h2": "Millwork FAQ",
         "faq": [
             FAQ_WHERE,
-            FAQ_MINIMUM,
             ("Do you paint the millwork in the shop?", "Finished painting is done by an outside paint shop so the coat is even and durable.", None),
         ],
         "cta_h2": "Planning custom millwork or cabinetry?",
@@ -526,7 +519,6 @@ SERVICE_PAGES = {
         "faq_h2": "Tile & stone FAQ",
         "faq": [
             FAQ_WHERE,
-            FAQ_MINIMUM,
             ("Do you fabricate large slabs?", "We do custom stone work. Full fabrication of large slabs may be completed with a trusted partner or rented tooling.", None),
         ],
         "cta_h2": "Planning tile or custom stone work?",
@@ -560,7 +552,6 @@ SERVICE_PAGES = {
         "faq_h2": "Windows & doors FAQ",
         "faq": [
             FAQ_WHERE,
-            FAQ_MINIMUM,
             ("Do you install Pella and Andersen?", "Yes. We install windows and doors, including work as a Pella and Andersen certified installer, and we are certified with the major big-box suppliers.", None),
         ],
         "cta_h2": "Planning a window or door project?",
@@ -669,7 +660,7 @@ PAGES = {
     "project": {
         "eyebrow": "Start your project",
         "h1": "Tell us about the project.",
-        "lead": "Share a few details and we will follow up to see whether it is a fit. Most of our work starts around $25,000. If your project is under that, you are still welcome to write; we will read it and be honest about whether we are the right shop.",
+        "lead": "Share a few details and we will follow up to see whether it is a fit.",
         "hero": None,
     },
     "thankyou": {

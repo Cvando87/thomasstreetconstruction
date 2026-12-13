@@ -10,7 +10,7 @@ const valid = {
   "project-type": "Decks & entries",
   town: "Wayland",
   timeline: "1 to 3 months",
-  budget: "$25k to $50k",
+  budget: "$15k–$25k",
   message: "A deck off the back of the house.",
   "photo-link": "https://example.com/photos",
 };
@@ -71,6 +71,8 @@ test("a valid request emails Chris and confirms to the homeowner", async () => {
   assert.equal(sent[0].body.reply_to, "ada@example.com");
   assert.equal(sent[0].body.subject, "New Quote Request: Decks & entries — Ada Homeowner");
   assert.match(sent[0].body.text, /Wayland/);
+  assert.match(sent[0].body.text, /\$15k–\$25k/);
+  assert.match(sent[1].body.text, /\$15k–\$25k/);
   assert.match(sent[0].body.html, /A deck off the back of the house/);
   assert.deepEqual(sent[1].body.to, ["ada@example.com"]);
   assert.equal(sent[1].body.reply_to, "chris.vandomelen@ts-contracting.com");
