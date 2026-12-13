@@ -10,8 +10,8 @@ import content as C
 ROOT = Path(__file__).parent
 SITE = ROOT / "site"
 B = C.BUSINESS
-# Production Worker URL. ts-contracting.com still points at Squarespace, and no custom domain is on this Worker.
-SITE_ORIGIN = "https://thomasstreetconstruction.c-vandomelen.workers.dev"
+# Public site. The Worker still answers on workers.dev; canonical URLs use this host.
+SITE_ORIGIN = "https://ts-contracting.com"
 
 def href(path):
     if not path or path.startswith(("http://", "https://", "mailto:", "tel:", "#")):
@@ -57,9 +57,10 @@ def photo_img(filename, alt, kind="stock", cls=""):
         note = "<!-- PLANNING STUDY: drawing, model, or render. Not a photograph of a finished Thomas Street project. -->"
     return f'{note}<img src="/assets/{folder}/{filename}" alt="{escape(alt)}"{cl}>'
 
-def head(key, noindex=False):
+def head(key, noindex=False, path=None):
     title, desc = key if isinstance(key, (tuple, list)) else C.META[key]
     robots_meta = '<meta name="robots" content="noindex, nofollow">\n' if noindex else ""
+    canon = f'<link rel="canonical" href="{public_url(path)}">\n' if path and not noindex else ""
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -67,7 +68,7 @@ def head(key, noindex=False):
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{e(title)}</title>
 <meta name="description" content="{escape(desc)}">
-{robots_meta}
+{robots_meta}{canon}
 <link rel="icon" href="/assets/favicon.ico" sizes="any">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
@@ -248,7 +249,7 @@ def cta_band(h2, mark=True):
 def wrap(meta_key, current_path, main, body_class="", over_hero=False, noindex=False):
     classes = " ".join(x for x in (body_class, "has-hero" if over_hero else "page-plain") if x)
     bc = f' class="{classes}"' if classes else ""
-    return head(meta_key, noindex=noindex) + f"<body{bc}>\n{header(current_path, over_hero=over_hero)}\n<main id=\"main\">\n{main}\n</main>\n{footer()}\n{tail()}"
+    return head(meta_key, noindex=noindex, path=current_path) + f"<body{bc}>\n{header(current_path, over_hero=over_hero)}\n<main id=\"main\">\n{main}\n</main>\n{footer()}\n{tail()}"
 
 def photo_hero(spec, inner, variant=""):
     cls = "hero has-photo" + (f" {variant}" if variant else "")
@@ -338,7 +339,7 @@ def home():
 <!-- Desktop hero is an AI-generated editorial concept, logged in assets/stock/SOURCES.md. It is not a Thomas Street project. The phone image is a Thomas Street deck photograph. -->
 <img src="/assets/stock/hero-concept-deck-porch.jpg" alt="A sunlit composite deck">
 </picture>"""
-    return head("home") + f"""<body class="has-hero">
+    return head("home", path="/") + f"""<body class="has-hero">
 {header("/", over_hero=True)}
 <main id="main">
 <!-- component: Hero -->
@@ -699,7 +700,7 @@ def redirect(from_file, to_path):
         "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
         "<meta name=\"robots\" content=\"noindex, nofollow\">"
         f"<meta http-equiv=\"refresh\" content=\"0;url={href(to_path)}\">"
-        f"<link rel=\"canonical\" href=\"{href(to_path)}\"><title>Moved</title></head><body>"
+        f"<link rel=\"canonical\" href=\"{public_url(to_path)}\"><title>Moved</title></head><body>"
         f"<p>This page has moved to <a href=\"{href(to_path)}\">{href(to_path)}</a>.</p>\n"
         "</body></html>\n"
     )
