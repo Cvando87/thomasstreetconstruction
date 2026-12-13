@@ -92,6 +92,9 @@ p{margin:0 0 1em}
 .field small{display:block;margin-top:8px;color:var(--c-slate-text);font-size:var(--fs-xs)}
 .files{display:grid;gap:8px}
 .form-note{font-size:var(--fs-xs);color:var(--c-slate);margin:0}
+.form-status{min-height:1.5em;margin:0;font-size:1rem;line-height:1.5;color:var(--c-navy)}
+.form-status.is-error{color:#6e2c2c}
+.project-form.is-sending .btn{opacity:.65}
 .hp{position:absolute;left:-9999px}
 
 /* FAQ */

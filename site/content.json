@@ -74,7 +74,7 @@
     ],
     "about": [
       "About Us | Thomas Street Construction",
-      "Chris VanDomelen owns and leads Thomas Street Construction from Wayland. Custom decks, framing, additions, millwork, and interiors for West Michigan homes, built so the next builder can respect the work."
+      "Chris VanDomelen, owner of Thomas Street Construction in West Michigan. Transparent quotes, clear payment terms, and work held to a luthier's standard."
     ],
     "project": [
       "Start Your Project | Thomas Street Construction",
@@ -263,11 +263,11 @@
       ]
     ],
     "about": [
-      "Thomas Street Construction LLC is owned and led by Chris VanDomelen. The office is in Wayland. The work is for homes in Grand Rapids and West Michigan, and we also take jobs in Florida.",
-      "Chris has more than 20 years of hands-on carpentry. He runs a custom milling shop, and he builds violins and cellos by hand. That work is joints, grain, and a fit you can feel. He brings that same eye to a deck, a frame, an entry, and a cabinet. This is a shop of West Michigan artisans.",
-      "The crew handles the residential scope: custom decks and entries, structural framing, additions, windows and doors, custom cabinetry and millwork, and interior remodels.",
-      "We take on a wide range of construction. We are selective about how it gets done. We do not take a job that has to be cut short, done wrong, or built to look good for a week and fall apart on the next builder who opens a wall or looks at the framing.",
-      "Every footing, ledger, flashing, joint, and finish is built so another experienced builder, years from now, can respect the work. If we cannot build it that way, we say so."
+      "I'm Chris VanDomelen, owner of Thomas Street Construction in West Michigan.",
+      "I went to college for computer science, but I never felt like I was making a difference. Then I started working for my uncle, learning cabinets and installing granite countertops. For the first time I could finish a day and point at something real that someone would use and live with. I was hooked, and over the 20+ years since, I've worked my way from that shop floor into framing, decks, remodels, and exterior work.",
+      "Along the way I've seen the work from several sides. I framed as a subcontractor for years, and I've sat on design teams with manufacturers like Pella, Andersen, and Therma-Tru, so I know how a product is supposed to be installed and what goes wrong when it isn't. I'm a certified InterNACHI inspector and I use thermal imaging, so I understand how a building envelope fails: where water gets in, where heat leaks out, and which problems stay hidden until the damage is done. My computer science background still shapes how I work. I think in systems, and I build with the whole structure in mind, not just the finished surface.",
+      "Earlier in life I trained as a rescue swimmer and worked as a lifeguard and trainer, with countless saves. That work taught me that when people depend on you, there's no room for shortcuts. I also spent two years apprenticed to a respected luthier, where I built five upright basses and bows. You can't hide sloppy work in an instrument, and I hold every deck and remodel to that same standard.",
+      "I started Thomas Street because I've seen how this industry treats customers. Quotes are vague, costs creep up, payment terms are unclear, and the homeowner is left guessing. When I was framing, I interviewed about 200 people to hire, and only one or two had the standards I wanted on a job site. That showed me how rare it is to find people who do the job right and tell you the truth about it. I decided to build a company around that."
     ],
     "about_image": [
       "shop-carpenter.jpg",
@@ -1576,22 +1576,41 @@
     },
     "about": {
       "eyebrow": "About Us",
-      "h1": "Built so the next builder respects it.",
-      "lead": "Thomas Street Construction is Chris VanDomelen’s company. He leads the work from Wayland.",
-      "who_h2": "Who we are.",
-      "who": [
-        "The office is in Wayland. The jobs are homes in Grand Rapids and West Michigan, and we also take work in Florida.",
-        "Chris has more than 20 years of hands-on carpentry. He runs a custom milling shop, and he builds violins and cellos by hand. That work is joints, grain, and a fit you can feel. He brings that same eye to a deck, a frame, an entry, and a cabinet. This is a shop of West Michigan artisans.",
-        "The crew handles the residential scope: custom decks and entries, structural framing, additions, windows and doors, custom cabinetry and millwork, and interior remodels. Chris leads the job. The crew builds it."
+      "h1": "About Thomas Street Construction",
+      "story": [
+        "I'm Chris VanDomelen, owner of Thomas Street Construction in West Michigan.",
+        "I went to college for computer science, but I never felt like I was making a difference. Then I started working for my uncle, learning cabinets and installing granite countertops. For the first time I could finish a day and point at something real that someone would use and live with. I was hooked, and over the 20+ years since, I've worked my way from that shop floor into framing, decks, remodels, and exterior work.",
+        "Along the way I've seen the work from several sides. I framed as a subcontractor for years, and I've sat on design teams with manufacturers like Pella, Andersen, and Therma-Tru, so I know how a product is supposed to be installed and what goes wrong when it isn't. I'm a certified InterNACHI inspector and I use thermal imaging, so I understand how a building envelope fails: where water gets in, where heat leaks out, and which problems stay hidden until the damage is done. My computer science background still shapes how I work. I think in systems, and I build with the whole structure in mind, not just the finished surface.",
+        "Earlier in life I trained as a rescue swimmer and worked as a lifeguard and trainer, with countless saves. That work taught me that when people depend on you, there's no room for shortcuts. I also spent two years apprenticed to a respected luthier, where I built five upright basses and bows. You can't hide sloppy work in an instrument, and I hold every deck and remodel to that same standard.",
+        "I started Thomas Street because I've seen how this industry treats customers. Quotes are vague, costs creep up, payment terms are unclear, and the homeowner is left guessing. When I was framing, I interviewed about 200 people to hire, and only one or two had the standards I wanted on a job site. That showed me how rare it is to find people who do the job right and tell you the truth about it. I decided to build a company around that."
       ],
       "standard_h2": "The standard.",
-      "standard_line": "We do not take a job that has to be cut short, done wrong, or built to look good for a week.",
-      "standard": [
-        "Thomas Street handles a wide range of construction. Chris is selective about how the work gets done. We will not build something that falls apart on the next builder who opens a wall or looks at the framing.",
-        "Every footing, ledger, flashing, joint, and finish is built so another experienced builder, years from now, can respect the work. If we cannot build it that way, we say so."
+      "standard_line": "We do not take a job that has to be cut short, done wrong, or built to look good for a week and fall apart on the next builder who opens a wall or looks at the framing.",
+      "diff_h2": "What we do differently",
+      "different": [
+        [
+          "Transparent pricing.",
+          "Every quote separates labor and materials, so you see exactly where your money goes."
+        ],
+        [
+          "Clear payment terms.",
+          "You know the deposit, the milestone payments, and the final payment before we start. A portion of each payment is held until the final walkthrough, so you're protected and the job gets finished right."
+        ],
+        [
+          "Honest communication.",
+          "If something changes, you hear it from us first, along with what it means for cost and schedule."
+        ],
+        [
+          "Integrity first.",
+          "We do what we said we'd do, the way we said we'd do it. If we get something wrong, we own it and fix it."
+        ]
       ],
-      "photos_h2": "The bench, and the joinery.",
       "hero": null,
+      "portrait": {
+        "file": "chris-vandomelen-headshot.jpg",
+        "alt": "Chris VanDomelen, owner of Thomas Street Construction",
+        "caption": "Chris VanDomelen — Owner, Thomas Street Construction"
+      },
       "photos": [
         [
           "24_083_violin.jpg",

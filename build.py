@@ -172,20 +172,20 @@ def field_input(id_, label, typ="text", req=True, ph="", ac=""):
 
 def form():
     F = C.FORM
-    return f"""<!-- component: StartYourProjectForm (Netlify Forms) -->
-<form class="project-form" name="{F["name"]}" method="POST" action="{F["action"]}" data-netlify="true" netlify-honeypot="bot-field" enctype="multipart/form-data">
-<input type="hidden" name="form-name" value="{F["name"]}">
-<p class="hp" aria-hidden="true"><label>Leave this empty <input name="bot-field" tabindex="-1"></label></p>
+    return f"""<!-- component: StartYourProjectForm -->
+<form class="project-form" name="{F["name"]}" method="POST" action="/api/quote">
+<p class="hp" aria-hidden="true"><label>Leave this empty <input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
 <div class="form-row">{field_input("name","Name",ac="name")}{field_input("phone","Phone","tel",ac="tel")}</div>
 <div class="form-row">{field_input("email","Email","email",ac="email")}{field_input("town","Town",ph=F["town_placeholder"],ac="address-level2")}</div>
 {field_select("project-type","Project type",F["project_types"])}
 <div class="form-row">{field_select("budget","Budget range",F["budgets"],F["budget_note"])}{field_select("timeline","Timeline",F["timelines"])}</div>
 <div class="field"><label for="message">Message <i aria-hidden="true">*</i></label><textarea id="message" name="message" required placeholder="What you want built, and any constraints"></textarea></div>
-<fieldset class="field"><legend>Photos <span class="opt">optional, up to 3</span></legend><div class="files"><input type="file" name="photo-1" accept="image/*" aria-label="Photo 1"><input type="file" name="photo-2" accept="image/*" aria-label="Photo 2"><input type="file" name="photo-3" accept="image/*" aria-label="Photo 3"></div><small>8 MB total. For larger sets, use the link below.</small></fieldset>
 {field_input("photo-link","Link to photos","url",req=False,ph="Google Drive, Dropbox, etc.")}
 <button class="btn btn-navy" type="submit">{F["button"]} {I["arrow"]}</button>
-<p class="form-note">Mockup: not connected yet. Netlify Forms will email submissions to {B["email"]}.</p>
-</form>"""
+<p class="form-status" role="status" aria-live="polite"></p>
+<p class="form-note">Share photo links above. We email the details to {B["email"]} and send you a confirmation.</p>
+</form>
+<script src="/js/quote.js"></script>"""
 
 def footer():
     svc = "".join(f'<li><a href="{href(p)}">{e(n)}</a></li>' for _, n, _, _, p, _ in C.SERVICES)
@@ -574,29 +574,41 @@ def page_designers():
 def page_about():
     P = C.PAGES["about"]
     H = C.HOME
-    who = "".join(f"<p>{e(x)}</p>" for x in P["who"])
-    standard = "".join(f"<p>{e(x)}</p>" for x in P["standard"])
+    opening = "".join(f"<p>{e(x)}</p>" for x in P["story"][:2])
+    rest = "".join(f"<p>{e(x)}</p>" for x in P["story"][2:])
+    diffs = "".join(
+        f'<li><h3>{e(title)}</h3><p>{e(body)}</p></li>' for title, body in P["different"]
+    )
     photos = shop_photos(P["photos"]) if P.get("photos") else ""
+    port = P["portrait"]
+    portrait = (
+        f'<figure class="about-portrait">'
+        f'<img src="/assets/{port["file"]}" alt="{e(port["alt"])}">'
+        f'<figcaption>{e(port["caption"])}</figcaption>'
+        f'</figure>'
+    )
     inner = f"""{crumbs(("About Us", "/about", True))}
 <p class="eyebrow">{e(P["eyebrow"])}</p>
-<h1>{e(P["h1"])}</h1>
-<p class="lead">{e(P["lead"])}</p>"""
+<h1>{e(P["h1"])}</h1>"""
     main = f"""{type_hero(inner)}
-<section class="section about-who"><div class="container">
-<div class="sec-head"><h2>{e(P["who_h2"])}</h2></div>
-<div class="prose">{who}
-<p class="signoff-mark">Veteran-owned  ·  Since 2010</p>
+<section class="section about-story"><div class="container">
+<div class="about-open">
+{portrait}
+<div class="prose">{opening}</div>
 </div>
+<div class="prose about-rest">{rest}</div>
 </div></section>
 <section class="section shop-stills about-photos"><div class="container">
-<div class="sec-head"><h2>{e(P["photos_h2"])}</h2></div>
 {photos}
 <p class="band-link"><a href="{href("/craftsmanship")}">Visit The Shop {I["arrow"]}</a></p>
 </div></section>
 <section class="section about-standard"><div class="container">
-<div class="sec-head"><h2>{e(P["standard_h2"])}</h2></div>
-<p class="standard-line">{e(P["standard_line"])}</p>
-<div class="prose">{standard}</div>
+<p class="eyebrow">{e(P["standard_h2"])}</p>
+<blockquote class="standard-line"><p>{e(P["standard_line"])}</p></blockquote>
+</div></section>
+<section class="section about-diff"><div class="container">
+<div class="sec-head"><h2>{e(P["diff_h2"])}</h2></div>
+<ul class="diff-list">{diffs}</ul>
 </div></section>
 {cta_band(H["signoff_h2"])}"""
     return wrap("about", "/about", main, "page-about", over_hero=False)
