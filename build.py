@@ -80,8 +80,22 @@ def head(key, noindex=False, path=None):
 </head>
 """
 
+def service_lookup():
+    return {s[0]: s for s in C.SERVICES}
+
+def service_nav_items(sub_class="dropdown-sub"):
+    by = service_lookup()
+    parts = []
+    for slug, children in C.SERVICE_NAV:
+        s = by[slug]
+        parts.append(f'<li><a href="{href(s[4])}">{e(s[1])}</a></li>')
+        for child in children:
+            c = by[child]
+            parts.append(f'<li class="{sub_class}"><a href="{href(c[4])}">{e(c[1])}</a></li>')
+    return "".join(parts)
+
 def header(current_path="/", over_hero=False):
-    dd = "".join(f'<li><a href="{href(p)}">{e(n)}</a></li>' for _, n, _, _, p, _ in C.SERVICES)
+    dd = service_nav_items()
     items = ""
     for label, path in C.NAV:
         on = (current_path == path) or (label == "Services" and current_path.startswith("/services")) or (label == "Projects" and current_path.startswith("/projects"))
@@ -90,7 +104,7 @@ def header(current_path="/", over_hero=False):
             items += f'<li class="has-dd"><a href="{href(path)}"{cur} aria-haspopup="true">{e(label)} {I["caret"]}</a><ul class="dropdown">{dd}</ul></li>'
         else:
             items += f'<li><a href="{href(path)}"{cur}>{e(label)}</a></li>'
-    mob = "".join(f'<li><a href="{href(p)}">{e(n)}</a></li>' for _, n, _, _, p, _ in C.SERVICES)
+    mob = service_nav_items("mm-sub-item")
     mm = ""
     for label, path in C.NAV:
         if label == "Services":
@@ -186,15 +200,17 @@ def form():
 {field_select("project-type","Project type",F["project_types"])}
 <div class="form-row">{field_select("budget","Budget range",F["budgets"], required=False)}{field_select("timeline","Timeline",F["timelines"])}</div>
 <div class="field"><label for="message">Message <i aria-hidden="true">*</i></label><textarea id="message" name="message" required placeholder="What you want built, and any constraints"></textarea></div>
-{field_input("photo-link","Link to photos","url",req=False,ph="Google Drive, Dropbox, etc.")}
+<div class="field"><label for="photos">Project photos <span class="opt">optional</span></label><input id="photos" name="photos" type="file" accept="image/jpeg,image/png,image/gif,image/webp,image/heic,image/heif,.heic,.heif" multiple aria-describedby="photos-note"><small id="photos-note">Up to 8 photos. You can pick large phone pictures (25&nbsp;MB each). The form automatically resizes and compresses them before sending—about 5&nbsp;MB each after compression, 20&nbsp;MB total. JPG, PNG, or HEIC.</small></div>
+{field_input("photo-link","Link to more photos","text",req=False,ph="https://drive.google.com/... or Dropbox link")}
 <button class="btn btn-navy" type="submit">{F["button"]} {I["arrow"]}</button>
 <p class="form-status" role="status" aria-live="polite"></p>
-<p class="form-note">Share photo links above. We email the details to {B["email"]} and send you a confirmation.</p>
+<p class="form-note">Upload photos here or paste a share link for bigger albums. We email everything to {B["email"]} and send you a confirmation.</p>
 </form>
 <script src="/js/quote.js"></script>"""
 
 def footer():
-    svc = "".join(f'<li><a href="{href(p)}">{e(n)}</a></li>' for _, n, _, _, p, _ in C.SERVICES)
+    by = service_lookup()
+    svc = "".join(f'<li><a href="{href(by[s][4])}">{e(by[s][1])}</a></li>' for s in C.SERVICES_PRIMARY)
     return f"""<!-- component: SiteFooter -->
 <footer class="site-footer on-dark"><div class="container">
 <div class="ft-grid">
@@ -223,8 +239,10 @@ def crumbs(*parts):
     return f'<nav class="crumbs" aria-label="Breadcrumb">{"".join(bits)}</nav>'
 
 def service_rows():
+    by = service_lookup()
     rows = []
-    for i, (k, n, short, blurb, p, _) in enumerate(C.SERVICES, 1):
+    for i, slug in enumerate(C.SERVICES_PRIMARY, 1):
+        k, n, short, blurb, p, _ = by[slug]
         rows.append(
             f'<a class="svc-row" href="{href(p)}">'
             f'<span class="svc-num">{i:02d}</span>'
@@ -234,6 +252,20 @@ def service_rows():
             f'</a>'
         )
     return '<nav class="svc-list" aria-label="Services">' + "".join(rows) + "</nav>"
+
+def related_services(D):
+    items = D.get("related") or []
+    if not items:
+        return ""
+    h2 = D.get("related_h2") or "Related work"
+    links = "".join(
+        f'<li><a href="{href(p)}">{e(label)} {I["arrow"]}</a></li>' for label, p in items
+    )
+    return f"""<!-- component: RelatedServices -->
+<section class="section related-svc reveal"><div class="container narrow-mid">
+<p class="eyebrow">{e(h2)}</p>
+<ul class="related-svc-list">{links}</ul>
+</div></section>"""
 
 def cta_band(h2, mark=True):
     mark_html = f'<p class="signoff-mark">{e(C.HOME["signoff_mark"])}</p>' if mark else '<p class="eyebrow">Start a project</p>'
@@ -452,7 +484,12 @@ def service_page(slug):
 <div class="sec-head"><p class="eyebrow">{e(D["gallery_eyebrow"])}</p><h2>{e(D["gallery_h2"])}</h2>{note}</div>
 {gallery(D.get("gallery_filters") or [], D["gallery"])}
 </div></section>"""
-    inner = f"""{crumbs(("Services", "/services", False), (e(D["crumb"]), path, True))}
+    crumb_parts = [("Services", "/services", False)]
+    if D.get("parent"):
+        _pslug, plabel, ppath = D["parent"]
+        crumb_parts.append((plabel, ppath, False))
+    crumb_parts.append((e(D["crumb"]), path, True))
+    inner = f"""{crumbs(*crumb_parts)}
 <h1>{e(D["h1"])}</h1>
 <p class="lead">{e(D["lead"])}</p>
 <p class="hero-cta"><a class="btn {"btn-ghost-light" if D.get("hero") else "btn-navy"}" href="{href("/start-your-project")}">{C.CTA_PRIMARY} {I["arrow"]}</a></p>"""
@@ -467,6 +504,7 @@ def service_page(slug):
 <div class="sec-head"><p class="eyebrow">The work</p><h2>{e(D["included_h2"])}</h2><p class="sec-lead">{e(D["intro"])}</p></div>
 <ul class="inc-list">{inc}</ul>
 </div></section>
+{related_services(D)}
 {plan}
 {gal}
 {mat_sec}
@@ -674,7 +712,7 @@ def write(path, html):
     else:
         dest = SITE / path.strip("/") / "index.html"
     dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_text(html)
+    dest.write_text(html, encoding="utf-8")
     return dest
 
 def public_url(path):
@@ -705,7 +743,7 @@ def redirect(from_file, to_path):
         "</body></html>\n"
     )
     dest = SITE / from_file
-    dest.write_text(html)
+    dest.write_text(html, encoding="utf-8")
     return dest
 
 if __name__ == "__main__":
@@ -736,12 +774,12 @@ if __name__ == "__main__":
     written.append(redirect("decks-entries.html", "/services/decks-and-entries"))
     write_crawl_files(public_paths)
     data = {k: getattr(C, k) for k in (
-        "BUSINESS", "OPEN", "META", "NAV", "SERVICES", "HOME", "FORM",
+        "BUSINESS", "OPEN", "META", "NAV", "SERVICES", "SERVICES_PRIMARY", "SERVICE_NAV", "HOME", "FORM",
         "GALLERY_FILTERS", "GALLERY", "PROJECTS", "DECKS", "SERVICE_PAGES", "PAGES",
         "SERVICE_CARDS", "STOCK_DISCLAIMER", "PLAN_SHOWCASE",
     )}
     data["SERVICES"] = [dict(zip(("slug", "name", "tile_title", "tile_blurb", "path", "body"), s)) for s in C.SERVICES]
-    (SITE / "content.json").write_text(json.dumps(data, indent=2, ensure_ascii=False))
+    (SITE / "content.json").write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
     rels = [str(p.relative_to(SITE)) for p in written]
     print("built", len(rels), "pages:")
     for r in rels:

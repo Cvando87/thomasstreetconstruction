@@ -97,6 +97,30 @@ test("form-encoded requests are accepted", async () => {
   assert.deepEqual(sent[0].to, ["desk@example.com"]);
 });
 
+test("multipart request with photos attaches images to Chris email only", async () => {
+  const form = new FormData();
+  for (const [key, value] of Object.entries(valid)) form.append(key, value);
+  form.append(
+    "photos",
+    new File([new Uint8Array([0xff, 0xd8, 0xff, 0x00])], "deck.jpg", { type: "image/jpeg" }),
+  );
+  const sent = [];
+  const response = await handleQuote(
+    new Request("https://ts.test/api/quote", { method: "POST", body: form }),
+    { RESEND_API_KEY: "re_test" },
+    async (_url, init) => {
+      sent.push(JSON.parse(init.body));
+      return new Response("{}", { status: 200 });
+    },
+  );
+  assert.equal(response.status, 200);
+  assert.equal(sent.length, 2);
+  assert.equal(sent[0].attachments?.length, 1);
+  assert.equal(sent[0].attachments[0].filename, "deck.jpg");
+  assert.match(sent[0].text, /1 image attached/);
+  assert.equal(sent[1].attachments, undefined);
+});
+
 test("GET pages are served from the asset binding", async () => {
   const response = await worker.fetch(new Request("https://ts.test/about/"), {
     ASSETS: {

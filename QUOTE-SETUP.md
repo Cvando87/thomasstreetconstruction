@@ -1,6 +1,6 @@
 # Quote email setup
 
-The Start Your Project form posts to `POST /api/quote` on the Cloudflare Worker. The Worker sends two messages through [Resend](https://resend.com): one to Chris, and a confirmation back to the homeowner.
+The Start Your Project form posts to `POST /api/quote` on the Cloudflare Worker. Visitors can upload up to eight project photos. The browser resizes large phone pictures before upload (about 5 MB each, 20 MB total). The Worker accepts the same limits. They can also paste a share link for bigger albums. The Worker sends two messages through [Resend](https://resend.com): one to Chris with any photo attachments, and a confirmation back to the homeowner.
 
 Until `RESEND_API_KEY` is set, the form stays up and tells the visitor to call `(616) 375-1252` or email `chris.vandomelen@ts-contracting.com`.
 

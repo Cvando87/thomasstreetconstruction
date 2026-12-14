@@ -46,7 +46,7 @@ META = {
     "inspections": ("Home Inspections | Grand Rapids & West Michigan",
                     "Home inspections in Grand Rapids, West Michigan, and Florida, from the owner of Thomas Street Construction."),
     "services": ("Custom Building & Finish Carpentry Services | Grand Rapids",
-                 "Custom decks and entries, framing and new construction, interiors and remodels, millwork, tile and stone, windows and doors, and home inspections in Grand Rapids, West Michigan, and Florida."),
+                 "Custom decks and front entries, new construction, interiors and remodeling, and home inspections in Grand Rapids, West Michigan, and Florida."),
     "craftsmanship": ("The Shop | Thomas Street Construction",
                       "A custom millwork shop and a luthier’s bench. Chris VanDomelen builds hand-built violins and cellos, and brings that same precision to every deck, entry, and interior in Grand Rapids, West Michigan, and Florida."),
     "projects": ("Projects | Thomas Street Construction",
@@ -74,7 +74,7 @@ CTA_DESIGNERS = "Start a Conversation"
 
 # slug, full name (nav/footer/page title), tile title (short, equal length), tile blurb (design copy: ~80-90 chars, from Beacon), path, Beacon's full service paragraph
 SERVICES = [  # order per Chris/Beacon
-    ("decks-entries", "Custom Decks & Front Entries", "Decks & Entries",
+    ("decks-entries", "Custom Decks & Front Entries", "Decks & Front Entries",
      "Decks and front entries designed and built to belong to the house, not added to it.",
      "/services/decks-and-entries",
      "A deck or a front entry should look like it belongs to the house, not like it was added later. We design and build custom decks and front entries with the same attention we give to interior trim: proportions, materials, railings, stairs, and the way the new work meets the existing house."),
@@ -86,7 +86,7 @@ SERVICES = [  # order per Chris/Beacon
      "Custom homes and additions built as a whole, from the structure through the finish.",
      "/services/new-construction",
      "We build custom homes and additions as a whole, from the structure through the finish. Framing, millwork, interiors, and the exterior details stay to the same standard, so the new work feels like one house, not a collection of trades. This page is for custom or high-end new work, not production building."),
-    ("interiors", "Interiors & Remodels", "Interiors & Remodels",
+    ("interiors", "Interiors & Remodels", "Interiors & Remodeling",
      "High-end interiors, kitchens, and baths, with millwork, tile, and stone as one job.",
      "/services/interiors-and-remodels",
      "We take on high-end interiors, kitchens, and baths as a whole, not as a list of leftover trades. Millwork, tile, and stone are part of the same job, so the details line up from the cabinets to the shower to the trim."),
@@ -102,11 +102,27 @@ SERVICES = [  # order per Chris/Beacon
      "Clean, weather-tight installs as a Pella and Andersen certified window and door installer.",
      "/services/windows-and-doors",
      "We install windows and doors, including work as a Pella and Andersen certified installer, and we are certified with the major big-box suppliers. The goal is a clean, weather-tight install that sits well with the trim and the rest of the house."),
-    ("inspections", "Home Inspections", "Home Inspections",
+    ("inspections", "Home Inspections", "Inspections",
      "Home inspections on their own, and a careful look that also informs our remodels.",
      "/services/home-inspections",
      "Chris performs home inspections. Inspections are available on their own, and that training also shapes how we look at a house when we take on a remodel. If you need an inspection, tell us about the property and the timing."),
 ]
+
+# Four lines on the home page and /services ("The work we take on").
+SERVICES_PRIMARY = (
+    "decks-entries",
+    "new-construction",
+    "interiors",
+    "inspections",
+)
+
+# Main nav + mobile menu. Child pages sit under the parent they belong to.
+SERVICE_NAV = (
+    ("decks-entries", ()),
+    ("new-construction", ("windows-doors",)),
+    ("interiors", ("millwork", "tile-stone", "windows-doors")),
+    ("inspections", ()),
+)
 
 HOME = {
     "eyebrow": "Thomas Street Construction",
@@ -123,7 +139,7 @@ HOME = {
     "atmosphere": [
         ("02_066_decks-hero-alt.jpg", "A sunlit composite deck", "g-a", "/services/decks-and-entries", "Decks & Entries", "project"),
         ("04_078_decks-wide.jpg", "A finished composite deck", "g-b", "/projects/deck-and-entry-nov-2026", "Decks & Entries", "project"),
-        ("04-newconstruction-suburban-craftsman.jpg", "A craftsman house, shown as atmosphere. Not a Thomas Street project.", "g-c", "/services/new-construction", "New Construction", "stock"),
+        ("house-glass-wood.jpg", "A modern house with glass and wood, shown as atmosphere. Not a Thomas Street project.", "g-c", "/services/new-construction", "New Construction", "stock"),
     ],
     "projects_teaser_eyebrow": "Projects",
     "projects_teaser_cta": "See all projects",
@@ -131,7 +147,7 @@ HOME = {
     "signoff_mark": "Veteran-owned  ·  Since 2010",
 
     "services_h2": "The work we take on.",
-    "services_lead": "These are the kinds of work we take on, outside the house and in. Each service has its own page.",
+    "services_lead": "Decks and front entries, new construction, interiors and remodeling, and home inspections. Millwork, tile and stone, and windows and doors are part of the interior and new-build work—not separate lines of business.",
     "projects_h2": "Projects",
     "projects_lead": "Photographs from recent jobs, grouped by project.",
     "about_h2": "Built by a finish carpenter, in his own shop.",
@@ -291,9 +307,9 @@ GALLERY = [
     ("decks-entries", "Wide view of a finished composite deck", "w2", "04_078_decks-wide.jpg", "project"),
     ("decks-entries", "Stairs on a composite deck rebuild", "", "05_075_decks-stairs.jpg", "project"),
     ("decks-entries", "Joinery detail from the shop", "", "08_074_craft-detail.jpg", "project"),
-    ("framing", "Structural deck framing", "h2", "11_061_deck-framing.jpg", "project"),
-    ("framing", "Deck stair framing", "", "10_053_deck-stair-framing.jpg", "project"),
-    ("framing", "Structural deck framing: beam, joists, and posts", "", "13_051_floor-framing.jpg", "project"),
+    ("framing", "Softwood wall framing", "h2", "framing-stair.jpg", "stock"),
+    ("framing", "Roof trusses", "", "09-framing-roof-trusses.jpg", "stock"),
+    ("framing", "A wood house frame", "", "10-framing-house-frame.jpg", "stock"),
     ("windows-doors", "New entry door and sidelights", "h2", "07_046_entry-door.jpg", "project"),
     ("windows-doors", "Egress window and window well", "w2", "15_026_egress.jpg", "project"),
     ("windows-doors", "Egress window from the interior", "", "17_029_egress-int.jpg", "project"),
@@ -306,7 +322,7 @@ GALLERY = [
 # Card images for the services grid (Home Inspections keeps the monogram, not a photo).
 SERVICE_CARDS = {
     "decks-entries": ("02_066_decks-hero-alt.jpg", "A sunlit composite deck", "project"),
-    "framing": ("11_061_deck-framing.jpg", "Structural deck framing", "project"),
+    "framing": ("framing-stair.jpg", "Softwood wall framing, shown as atmosphere", "stock"),
     "new-construction": ("04-newconstruction-suburban-craftsman.jpg", "A craftsman house, shown as atmosphere", "stock"),
     "interiors": ("06-interiors-wood-living-room.jpg", "A wood living room, shown as atmosphere", "stock"),
     "millwork": ("05-millwork-builtin-shelving.jpg", "Built-in shelving, shown as atmosphere", "stock"),
@@ -314,8 +330,8 @@ SERVICE_CARDS = {
     "windows-doors": ("07_046_entry-door.jpg", "A new entry door and sidelights", "project"),
 }
 
-# Planning studies plus real deck-framing photographs. Shown on Custom Framing,
-# New Construction, and For Designers. Caption deck framing as deck framing.
+# Planning studies. Shown on For Designers only, so service pages do not repeat them.
+# Deck-framing photographs stay on the project pages.
 PLAN_SHOWCASE = {
     "eyebrow": "3D modeling & framing plans",
     "h2": "From plan to frame to finish.",
@@ -374,8 +390,6 @@ SERVICE_PAGES = {
             ("decks", "Wide view of a finished composite deck", "w2", "04_078_decks-wide.jpg", "project"),
             ("decks", "Stairs on a composite deck", "", "05_075_decks-stairs.jpg", "project"),
             ("decks", "Corner of a composite deck", "", "06_070_decks-corner.jpg", "project"),
-            ("details", "Joinery detail from the shop", "", "08_074_craft-detail.jpg", "project"),
-            ("details", "Rail joinery detail", "", "09_065_craft-rail.jpg", "project"),
         ],
         "materials_lead": "We will talk through the trade-offs for your house and how you use it.",
         "materials": [  # OPEN: materials list not yet confirmed by Chris
@@ -400,8 +414,7 @@ SERVICE_PAGES = {
         "h1": "Custom Framing",
         "lead": "We do precise structural framing for custom homes, additions, and complex rooflines.",
         "intro": "The work is done by a finish carpenter, so the structure is laid out for fine finish work: square, true, and ready for trim, millwork, and interiors to land cleanly. This is custom framing, not volume production.",
-        "hero": ("11_061_deck-framing.jpg", "Structural deck framing", "project"),
-        "plan": True,
+        "hero": ("framing-stair.jpg", "Softwood wall framing, shown as atmosphere. Not a Thomas Street project.", "stock"),
         "included_h2": "Framing laid out for the finish.",
         "included": [  # design copy, from Beacon's framing paragraph
             ("Custom homes and additions", "Precise structural framing for custom homes and additions, not volume production."),
@@ -410,9 +423,14 @@ SERVICE_PAGES = {
             ("A finish carpenter’s eye", "The work is done by a finish carpenter, to the same standard as the finish that follows."),
         ],
         "gallery_eyebrow": "Custom framing",
-        "gallery_h2": "Structure, in photographs.",
+        "gallery_h2": "House framing, in photographs.",
         "gallery_filters": [],
-        "gallery": [],
+        "gallery_note": "These photographs are atmosphere. They are not Thomas Street projects.",
+        "gallery": [
+            ("", "Wood framing inside a house under construction", "w2", "08-framing-interior.jpg", "stock"),
+            ("", "Roof trusses", "", "09-framing-roof-trusses.jpg", "stock"),
+            ("", "A wood house frame", "", "10-framing-house-frame.jpg", "stock"),
+        ],
         "faq_h2": "Framing FAQ",
         "faq": [
             FAQ_WHERE,
@@ -426,9 +444,12 @@ SERVICE_PAGES = {
         "crumb": "New Construction",
         "h1": "New Construction",
         "lead": "We build custom homes and additions as a whole, from the structure through the finish.",
-        "intro": "Framing, millwork, interiors, and the exterior details stay to the same standard, so the new work feels like one house, not a collection of trades. This page is for custom or high-end new work, not production building.",
+        "intro": "Framing, millwork, interiors, windows and doors, and the exterior details stay to the same standard, so the new work feels like one house, not a collection of trades. This page is for custom or high-end new work, not production building.",
+        "related_h2": "Often part of new construction",
+        "related": [
+            ("Windows & doors", "/services/windows-and-doors"),
+        ],
         "hero": ("04-newconstruction-suburban-craftsman.jpg", "A craftsman house, shown as atmosphere. Not a Thomas Street project.", "stock"),
-        "plan": True,
         "included_h2": "One house, one standard.",
         "included": [  # design copy, from Beacon's new-construction paragraph
             ("Structure through finish", "We build custom homes and additions as a whole, from the structure through the finish."),
@@ -437,9 +458,13 @@ SERVICE_PAGES = {
             ("Custom, not production", "This is custom or high-end new work, not production building."),
         ],
         "gallery_eyebrow": "New construction",
-        "gallery_h2": "Work in progress.",
-        "gallery_filters": [("process", "In progress")],
-        "gallery": [],
+        "gallery_h2": "Custom homes, in photographs.",
+        "gallery_filters": [],
+        "gallery_note": "These photographs are atmosphere. They are not Thomas Street projects.",
+        "gallery": [
+            ("", "A two-story custom house", "w2", "11-newconstruction-exterior.jpg", "stock"),
+            ("", "A house under construction", "", "12-newconstruction-in-progress.jpg", "stock"),
+        ],
         "faq_h2": "New construction FAQ",
         "faq": [
             FAQ_WHERE,
@@ -453,7 +478,13 @@ SERVICE_PAGES = {
         "crumb": "Interiors & Remodels",
         "h1": "Interiors & Remodels",
         "lead": "We take on high-end interiors, kitchens, and baths as a whole, not as a list of leftover trades.",
-        "intro": "Millwork, tile, and stone are part of the same job, so the details line up from the cabinets to the shower to the trim.",
+        "intro": "Millwork, tile and stone, windows and doors, and the rest of the room are one job, so the details line up from the cabinets to the shower to the trim.",
+        "related_h2": "Part of interiors & remodeling",
+        "related": [
+            ("Custom millwork & cabinetry", "/services/millwork-and-cabinetry"),
+            ("Tile, stone & marble", "/services/tile-stone-marble"),
+            ("Windows & doors", "/services/windows-and-doors"),
+        ],
         "hero": ("06-interiors-wood-living-room.jpg", "A wood living room, shown as atmosphere. Not a Thomas Street project.", "stock"),
         "included_h2": "The room as one job.",
         "included": [  # design copy, from Beacon's interiors paragraph
@@ -463,9 +494,13 @@ SERVICE_PAGES = {
             ("Built with the shop", "Custom millwork is built in our own shop, to the room it will live in."),
         ],
         "gallery_eyebrow": "Interiors",
-        "gallery_h2": "Kitchens and baths, in photographs.",
+        "gallery_h2": "Kitchens and living spaces, in photographs.",
         "gallery_filters": [],
-        "gallery": [],
+        "gallery_note": "These photographs are atmosphere. They are not Thomas Street projects.",
+        "gallery": [
+            ("", "A wood kitchen", "w2", "kitchen-cabinetry.jpg", "stock"),
+            ("", "An open living room and stair", "", "interior-living.jpg", "stock"),
+        ],
         "faq_h2": "Interiors FAQ",
         "faq": [
             FAQ_WHERE,
@@ -475,10 +510,11 @@ SERVICE_PAGES = {
     },
     "millwork": {
         "meta": "millwork",
+        "parent": ("interiors", "Interiors & Remodels", "/services/interiors-and-remodels"),
         "crumb": "Millwork & Cabinetry",
         "h1": "Custom Millwork & Cabinetry",
         "lead": "Custom cabinetry, crown, and interior millwork are built in our own shop, to the room they will live in.",
-        "intro": "That includes cabinets, custom crown, and the interior trim that ties a house together. Finished painting is done by an outside paint shop so the coat is even and durable.",
+        "intro": "This work sits under our interiors and remodeling line—not a separate catalog service. That includes cabinets, custom crown, and the interior trim that ties a house together. Finished painting is done by an outside paint shop so the coat is even and durable.",
         "hero": ("05-millwork-builtin-shelving.jpg", "Built-in shelving, shown as atmosphere. Not a Thomas Street project.", "stock"),
         "included_h2": "Built in our shop, for the room.",
         "included": [  # design copy, from Beacon's millwork paragraph
@@ -490,7 +526,11 @@ SERVICE_PAGES = {
         "gallery_eyebrow": "Millwork",
         "gallery_h2": "Shop and finish work, in photographs.",
         "gallery_filters": [],
-        "gallery": [],
+        "gallery_note": "These photographs are atmosphere. They are not Thomas Street projects.",
+        "gallery": [
+            ("", "A woodworking bench", "", "millwork-clamps.jpg", "stock"),
+            ("", "A cabinetmaker at a bench", "w2", "15-millwork-workshop.jpg", "stock"),
+        ],
         "faq_h2": "Millwork FAQ",
         "faq": [
             FAQ_WHERE,
@@ -500,10 +540,11 @@ SERVICE_PAGES = {
     },
     "tile-stone": {
         "meta": "tile-stone",
+        "parent": ("interiors", "Interiors & Remodels", "/services/interiors-and-remodels"),
         "crumb": "Tile, Stone & Marble",
         "h1": "Tile, Stone & Marble",
         "lead": "We do custom tile, granite, and marble work, especially as part of high-end bathroom and kitchen remodels.",
-        "intro": "That includes tile showers and floors, granite and marble vanity tops, hand-finished edge profiles, and polishing. We have the tooling for custom edges and polishing. For large slabs, we do custom stone work; full fabrication of large slabs may be completed with a trusted partner or rented tooling.",
+        "intro": "This work sits under interiors and remodeling. That includes tile showers and floors, granite and marble vanity tops, hand-finished edge profiles, and polishing. We have the tooling for custom edges and polishing. For large slabs, we do custom stone work; full fabrication of large slabs may be completed with a trusted partner or rented tooling.",
         "hero": ("bath-marble.jpg", "A bathroom with marble tile and a glass shower."),
         "included_h2": "Custom stone work, as part of the room.",
         "included": [  # design copy, from Beacon's tile/stone paragraph. Do not promise large-slab fabrication.
@@ -515,7 +556,11 @@ SERVICE_PAGES = {
         "gallery_eyebrow": "Tile & stone",
         "gallery_h2": "Tile and stone, in photographs.",
         "gallery_filters": [],
-        "gallery": [],
+        "gallery_note": "These photographs are atmosphere. They are not Thomas Street projects.",
+        "gallery": [
+            ("", "A marble shower", "w2", "16-tile-marble-shower.jpg", "stock"),
+            ("", "A granite vanity top", "", "17-tile-marble-vanity.jpg", "stock"),
+        ],
         "faq_h2": "Tile & stone FAQ",
         "faq": [
             FAQ_WHERE,
@@ -527,8 +572,13 @@ SERVICE_PAGES = {
         "meta": "windows-doors",
         "crumb": "Windows & Doors",
         "h1": "Windows & Doors",
-        "lead": "We install windows and doors, including work as a Pella and Andersen certified installer, and we are certified with the major big-box suppliers.",
-        "intro": "The goal is a clean, weather-tight install that sits well with the trim and the rest of the house.",
+        "lead": "We install windows and doors on new construction and remodeling projects, as a Pella and Andersen certified installer certified with the major big-box suppliers.",
+        "intro": "This work belongs to new construction and to interiors and remodeling—not a stand-alone trade. The goal is a clean, weather-tight install that sits well with the trim and the rest of the house.",
+        "related_h2": "See also",
+        "related": [
+            ("New construction", "/services/new-construction"),
+            ("Interiors & remodels", "/services/interiors-and-remodels"),
+        ],
         "hero": ("07_046_entry-door.jpg", "A new entry door and sidelights", "project"),
         "included_h2": "A clean, weather-tight install.",
         "included": [  # design copy, from Beacon's windows & doors paragraph
@@ -562,7 +612,7 @@ SERVICE_PAGES = {
         "h1": "Home Inspections",
         "lead": "Chris performs home inspections. Inspections are available on their own, and that training also shapes how we look at a house when we take on a remodel.",
         "intro": "If you need an inspection, tell us about the property and the timing.",
-        "hero": ("window-detail.jpg", "A window frame in afternoon light."),
+        "hero": ("18-inspection-clipboard.jpg", "An inspector at a front door, shown as atmosphere. Not a Thomas Street project.", "stock"),
         "included_h2": "A careful look at the house.",
         "included": [  # design copy, from Beacon's inspections paragraph. No invented scope or fees.
             ("Home inspections", "Inspections are available on their own, and that training also shapes how we look at a house when we take on a remodel."),
@@ -570,9 +620,12 @@ SERVICE_PAGES = {
             ("Tell us about the property", "If you need an inspection, tell us about the property and the timing."),
         ],
         "gallery_eyebrow": "Inspections",
-        "gallery_h2": "Inspections, in photographs.",
+        "gallery_h2": "A careful look at the house.",
         "gallery_filters": [],
-        "gallery": [],
+        "gallery_note": "These photographs are atmosphere. They are not Thomas Street inspections.",
+        "gallery": [
+            ("", "An inspector at a crawl-space opening", "w2", "19-inspection-crawlspace.jpg", "stock"),
+        ],
         "faq_h2": "Inspections FAQ",
         "faq": [
             FAQ_WHERE,
@@ -590,7 +643,7 @@ PAGES = {
     "services": {
         "eyebrow": "Services",
         "h1": "The work we take on.",
-        "lead": "Custom work outside the house and in, including framing and new construction, with a large share of the finish built in our own millwork shop.",
+        "lead": "Decks and front entries, new construction, interiors and remodeling, and home inspections. Deeper pages cover millwork, tile and stone, and windows and doors as part of that work.",
         "hero": None,
     },
     "craftsmanship": {

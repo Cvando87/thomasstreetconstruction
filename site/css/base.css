@@ -89,6 +89,8 @@ p{margin:0 0 1em}
 .field input,.field select,.field textarea{width:100%;min-height:48px;padding:10px 12px;border:0;border-bottom:1px solid var(--c-line);background:transparent;font:400 1rem/1.4 var(--f-ui);color:var(--c-black);border-radius:0;appearance:none}
 .field textarea{min-height:140px;resize:vertical;padding-top:12px}
 .field input:focus,.field select:focus,.field textarea:focus{outline:none;border-color:var(--c-navy)}
+.field input[type="file"]{min-height:auto;padding:10px 0;cursor:pointer}
+.field input[type="file"]::file-selector-button{margin-right:12px;padding:8px 14px;border:1px solid var(--c-line);background:var(--c-stone);font:500 .8125rem/1 var(--f-ui);letter-spacing:.04em;cursor:pointer}
 .field small{display:block;margin-top:8px;color:var(--c-slate-text);font-size:var(--fs-xs)}
 .files{display:grid;gap:8px}
 .form-note{font-size:var(--fs-xs);color:var(--c-slate);margin:0}
