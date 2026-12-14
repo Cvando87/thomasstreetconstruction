@@ -179,17 +179,18 @@ def field_input(id_, label, typ="text", req=True, ph="", ac=""):
 def form():
     F = C.FORM
     return f"""<!-- component: StartYourProjectForm -->
-<form class="project-form" name="{F["name"]}" method="POST" action="/api/quote">
+<form class="project-form" name="{F["name"]}" method="POST" action="/api/quote" enctype="multipart/form-data">
 <p class="hp" aria-hidden="true"><label>Leave this empty <input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
 <div class="form-row">{field_input("name","Name",ac="name")}{field_input("phone","Phone","tel",ac="tel")}</div>
 <div class="form-row">{field_input("email","Email","email",ac="email")}{field_input("town","Town",ph=F["town_placeholder"],ac="address-level2")}</div>
 {field_select("project-type","Project type",F["project_types"])}
 <div class="form-row">{field_select("budget","Budget range",F["budgets"], required=False)}{field_select("timeline","Timeline",F["timelines"])}</div>
 <div class="field"><label for="message">Message <i aria-hidden="true">*</i></label><textarea id="message" name="message" required placeholder="What you want built, and any constraints"></textarea></div>
-{field_input("photo-link","Link to photos","url",req=False,ph="Google Drive, Dropbox, etc.")}
+<div class="field"><label for="photos">Add photos <span class="opt">(optional)</span></label><input type="file" id="photos" name="photos" accept="image/*,.heic,.heif,application/pdf" multiple aria-describedby="photos-note"><small id="photos-note">Up to 10 photos, 20 MB total</small><ul class="files" id="photo-files" aria-live="polite"></ul></div>
+{field_input("photo-link","Link to photos","text",req=False,ph="Google Drive, Dropbox, etc.")}
 <button class="btn btn-navy" type="submit">{F["button"]} {I["arrow"]}</button>
 <p class="form-status" role="status" aria-live="polite"></p>
-<p class="form-note">Share photo links above. We email the details to {B["email"]} and send you a confirmation.</p>
+<p class="form-note">Add photos or a link above. We email the details to {B["email"]} and send you a confirmation.</p>
 </form>
 <script src="/js/quote.js"></script>"""
 
