@@ -1,3 +1,4 @@
+// Publish site/ and the Worker as they are. No build step.
 {
   "name": "thomasstreetconstruction",
   "main": "src/index.js",
