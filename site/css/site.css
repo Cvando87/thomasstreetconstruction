@@ -388,7 +388,7 @@ img[src*="patio-doors"]{object-position:center 72%}
 .projects-teaser .photo img{width:100%;height:100%;object-fit:cover;object-position:center center}
 .projects-teaser img[src*="grey-deck-skirt"]{object-position:center 36%}
 .editorial img[src*="kitchen-marble"]{object-position:42% center}
-.hero-photo img[src*="05_075"],.proj-gallery .g-hero img[src*="05_075"],.projects-teaser img[src*="05_075"],.proj-card img[src*="05_075"]{object-position:72% center}
+.hero-photo img[src*="05_075"],.proj-gallery .project-hero img[src*="05_075"],.projects-teaser img[src*="05_075"],.proj-card img[src*="05_075"]{object-position:72% center}
 .projects-teaser-copy h2{font-family:var(--f-display);font-weight:500;font-size:clamp(1.55rem,1.15rem + 1.3vw,2.45rem);line-height:1.05;margin:0 0 var(--s-4);letter-spacing:-0.02em}
 .projects-teaser-copy p{max-width:32em}
 .proj-carousel{display:grid;grid-template-columns:minmax(128px,42%) minmax(0,1fr);column-gap:clamp(14px,2.5vw,40px);row-gap:var(--s-4);align-items:start}
@@ -425,14 +425,21 @@ img[src*="patio-doors"]{object-position:center 72%}
 }
 .projects-index .pending{margin-top:var(--s-9);max-width:36em;color:var(--c-slate);font-size:.95rem}
 
-.project-detail .lead{max-width:36em;margin:0 0 var(--s-7)}
-.proj-gallery{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:var(--s-2)}
+/* Project pages: title and a short note, then one capped photo and a thumbnail grid. */
+.page-project .page-hero{text-align:left;padding-bottom:8px}
+.page-project .page-hero .hero-inner{align-items:flex-start;padding-left:var(--gutter);padding-right:var(--gutter)}
+.page-project .page-hero .eyebrow{justify-content:flex-start}
+.page-project .page-hero h1{max-width:22ch}
+.page-project .project-detail.section{padding-top:0}
+.project-detail .lead{max-width:36em;margin:0 0 var(--s-6)}
+.proj-gallery{display:grid;grid-template-columns:1fr 1fr;gap:14px 12px;margin-top:0}
 .proj-gallery figure{margin:0;position:relative;overflow:hidden;cursor:pointer;background:var(--c-stone)}
-.proj-gallery .g-hero{grid-column:1 / -1}
+.proj-gallery .project-hero{grid-column:1 / -1;max-width:720px}
 .proj-gallery .photo{aspect-ratio:3/2}
+.proj-gallery .project-hero .photo{aspect-ratio:3/2;max-height:480px}
 .proj-gallery figcaption{position:static;padding:8px 2px 0;font:400 .8125rem/1.45 var(--f-ui);letter-spacing:.01em;text-transform:none;color:var(--c-slate-text);background:none;opacity:1}
-@media(min-width:800px){
-  .proj-gallery{gap:24px}
+@media(min-width:900px){
+  .proj-gallery{grid-template-columns:repeat(3,1fr);gap:22px 16px}
 }
 
 .page-projects .page-hero{padding-bottom:var(--s-6)}
