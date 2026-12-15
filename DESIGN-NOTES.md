@@ -1,7 +1,7 @@
 # Thomas Street Construction website: final design notes (Direction A, "Workshop Navy")
 
 Chris picked Direction A on Nov 29, 2026. This is the design handoff for Beacon's Astro + Netlify build. Nothing is live.
-- Copy source: Beacon's plan v2 (`/workspace/brand/final/web/beacon-copy-canvas-source-v2.txt`). All of it is held in `content.py`.
+- Copy lives in the HTML under `site/`, which is edited directly. The old generator in `archive/` is retired. Do not run it.
 - Renders: `/workspace/brand/final/web/mockups/final-A/`.
 
 ## Look and feel
@@ -74,7 +74,7 @@ Brass #AD8B55 on light (2.9:1) is never used for text. Focus rings are navy on l
 | Buttons | `.btn-brass` (primary on navy), `.btn-navy` (primary on light), `.btn-ghost-light` (secondary on navy). 52 px tall, 44 px in the header |
 | `.vet` | Olive Veteran-owned badge |
 | `.ph[data-label]` | Gray photo placeholder; swap for Astro `<Image>` |
-| `.todo` | Yellow open-item tag, driven by `OPEN` in content.py. Remove before launch |
+| `.todo` | Yellow open-item tag in the HTML. Remove the tag in `site/` when Chris confirms. Do not regenerate pages |
 
 ## Interaction states
 - **Hover:**

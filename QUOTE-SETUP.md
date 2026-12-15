@@ -21,7 +21,7 @@ Until `RESEND_API_KEY` is set, the form stays up and tells the visitor to call `
 3. In the Cloudflare dashboard, open the `thomasstreetconstruction` Worker, then Settings, then Variables and Secrets.
 4. Add `RESEND_API_KEY` as an encrypted secret. Do not put the key in `wrangler.jsonc` or in git.
 5. Optionally add plain variables `QUOTE_TO_EMAIL` and `QUOTE_FROM_EMAIL` if the defaults above should change.
-6. Deploy the Worker (the GitHub build on this pull request does that when it is merged). Submit the form once and confirm both inboxes.
+6. Deploy with `npx wrangler deploy`. That publishes `site/` and the Worker as they are. There is no generate step. Keep the existing `RESEND_API_KEY` secret. Submit the form once and confirm both inboxes.
 
 Local check, without sending mail:
 
