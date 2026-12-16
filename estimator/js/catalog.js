@@ -1,4 +1,4 @@
-import { roundQty, wallLength } from "./geometry.js";
+import { billableWallLength, formatFeet, polygonArea, roundQty } from "./geometry.js";
 
 /** Trades Chris prices. A remodel job may use any of them on one sheet. */
 export const TRADES = [
@@ -204,27 +204,278 @@ export const SYMBOL_LIST = [
 
 export const SYMBOLS = Object.fromEntries(SYMBOL_LIST.map((spec) => [spec.type, spec]));
 
+/**
+ * Choices in the mark menu. `mount` tells the plan how the mark meets a wall:
+ * back = the far edge sits on the wall, swing = the hinge sits on the wall,
+ * center = the mark is centered on the wall line.
+ */
+export const MARKS = {
+  cabinet: {
+    mount: "back",
+    noun: "cabinet",
+    kind: "Base",
+    style: "Shaker",
+    brand: "Shop-built",
+    kinds: [
+      { id: "Base", depth: 2 },
+      { id: "Wall", depth: 1 },
+      { id: "Tall", depth: 2 },
+      { id: "Vanity", depth: 1.75 },
+      { id: "Island", depth: 3.5 },
+    ],
+    styles: ["Shaker", "Slab", "Beadboard", "Inset"],
+    brands: ["Shop-built", "Client's choice"],
+  },
+  window: {
+    mount: "center",
+    noun: "window",
+    kind: "Double-hung",
+    style: "White",
+    brand: "Unspecified",
+    kinds: [{ id: "Double-hung" }, { id: "Casement" }, { id: "Awning" }, { id: "Slider" }, { id: "Picture" }],
+    styles: ["White", "Black", "Wood interior"],
+    brands: ["Unspecified", "Andersen", "Marvin", "Pella"],
+  },
+  door: {
+    mount: "swing",
+    noun: "door",
+    kind: "Passage",
+    style: "Shaker",
+    brand: "Shop-built",
+    kinds: [{ id: "Passage" }, { id: "Pocket" }, { id: "Bifold" }, { id: "Barn" }],
+    styles: ["Shaker", "Slab", "Two-panel"],
+    brands: ["Shop-built", "Client's choice"],
+  },
+  garage: {
+    mount: "center",
+    noun: "garage door",
+    kind: "Raised panel",
+    style: "Insulated",
+    brand: "Unspecified",
+    kinds: [{ id: "Raised panel" }, { id: "Flush" }, { id: "Carriage" }],
+    styles: ["Insulated", "Uninsulated"],
+    brands: ["Unspecified", "Clopay", "Amarr"],
+  },
+  entry: {
+    mount: "swing",
+    noun: "front entry",
+    kind: "Single",
+    style: "Painted",
+    brand: "Shop-built",
+    kinds: [{ id: "Single" }, { id: "With sidelights" }, { id: "Double" }],
+    styles: ["Painted", "Stained", "Natural"],
+    brands: ["Shop-built", "Client's choice"],
+  },
+  deck: {
+    mount: "back",
+    noun: "deck",
+    kind: "On grade",
+    style: "Picture frame",
+    brand: "Cedar",
+    kinds: [{ id: "On grade" }, { id: "Raised" }, { id: "With stairs" }],
+    styles: ["Picture frame", "Straight lay"],
+    brands: ["Cedar", "Pressure-treated", "Composite"],
+  },
+  outlet: {
+    mount: "center",
+    noun: "outlet",
+    kind: "Duplex",
+    style: "Standard",
+    brand: "Unspecified",
+    kinds: [{ id: "Duplex" }, { id: "GFCI" }, { id: "Dedicated" }],
+    styles: ["Standard", "Weatherproof"],
+    brands: ["Unspecified"],
+  },
+  switch: {
+    mount: "center",
+    noun: "switch",
+    kind: "Single",
+    style: "Standard",
+    brand: "Unspecified",
+    kinds: [{ id: "Single" }, { id: "3-way" }, { id: "Dimmer" }],
+    styles: ["Standard", "Weatherproof"],
+    brands: ["Unspecified"],
+  },
+  light: {
+    mount: "center",
+    noun: "light",
+    kind: "Ceiling",
+    style: "Standard",
+    brand: "Unspecified",
+    kinds: [{ id: "Ceiling" }, { id: "Recessed" }, { id: "Sconce" }],
+    styles: ["Standard"],
+    brands: ["Unspecified"],
+  },
+  sink: {
+    mount: "back",
+    noun: "sink",
+    kind: "Kitchen",
+    style: "Standard",
+    brand: "Unspecified",
+    kinds: [{ id: "Kitchen" }, { id: "Bath" }, { id: "Prep" }],
+    styles: ["Standard"],
+    brands: ["Unspecified"],
+  },
+  toilet: {
+    mount: "back",
+    noun: "toilet",
+    kind: "Standard",
+    style: "Standard",
+    brand: "Unspecified",
+    kinds: [{ id: "Standard" }],
+    styles: ["Standard"],
+    brands: ["Unspecified"],
+  },
+  bib: {
+    mount: "center",
+    noun: "hose bib",
+    kind: "Hose bib",
+    style: "Standard",
+    brand: "Unspecified",
+    kinds: [{ id: "Hose bib" }],
+    styles: ["Standard", "Frost-free"],
+    brands: ["Unspecified"],
+  },
+};
+
+export function markDefaults(type) {
+  const mark = MARKS[type];
+  if (!mark) return { style: "", variant: "", brand: "" };
+  return { style: mark.style, variant: mark.kind, brand: mark.brand };
+}
+
+export function kindDepth(type, variant) {
+  const kind = MARKS[type]?.kinds.find((item) => item.id === variant);
+  return kind && Number.isFinite(kind.depth) ? kind.depth : null;
+}
+
 export function symbolTemplate(sym) {
   const spec = SYMBOLS[sym.type];
+  const mark = MARKS[sym.type];
+  const style = sym.style || mark.style;
+  const variant = sym.variant || mark.kind;
+  const brand = String(sym.brand == null ? mark.brand : sym.brand).trim();
+  const kindPhrase = variant ? variant.charAt(0).toLowerCase() + variant.slice(1) : "";
+  const name = [style, kindPhrase, mark.noun].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
+  let description = name.charAt(0).toUpperCase() + name.slice(1);
+  description += `, ${formatFeet(sym.w)} x ${formatFeet(sym.h)}`;
+  if (brand && brand.toLowerCase() !== "unspecified") description += `, ${brand}`;
   return {
     trade: spec.trade,
-    description: spec.description,
+    description,
     qty: spec.qty(sym),
     unit: spec.unit,
     notes: spec.notes || "",
     symbolType: sym.type,
     kind: spec.group === "trade" ? "trade" : "coordination",
+    style,
+    variant,
+    brand,
   };
 }
 
-export function wallTemplate(wall, jobType) {
+export const FLOOR_MATERIALS = [
+  {
+    id: "deck",
+    label: "Decking",
+    trade: "decking",
+    noun: "deck",
+    kind: "On grade",
+    style: "Picture frame",
+    brand: "Cedar",
+    kinds: ["On grade", "Raised", "With stairs"],
+    styles: ["Picture frame", "Straight lay"],
+    brands: ["Cedar", "Pressure-treated", "Composite"],
+  },
+  {
+    id: "hardwood",
+    label: "Hardwood",
+    trade: "remodel",
+    noun: "hardwood floor",
+    kind: "Site-finished",
+    style: "Straight lay",
+    brand: "Client's choice",
+    kinds: ["Site-finished", "Prefinished"],
+    styles: ["Straight lay", "Herringbone"],
+    brands: ["Client's choice", "Shop-selected"],
+  },
+  {
+    id: "tile",
+    label: "Tile",
+    trade: "remodel",
+    noun: "tile floor",
+    kind: "Field tile",
+    style: "Straight lay",
+    brand: "Client's choice",
+    kinds: ["Field tile", "Large format"],
+    styles: ["Straight lay", "Diagonal"],
+    brands: ["Client's choice", "Shop-selected"],
+  },
+  {
+    id: "stone",
+    label: "Stone",
+    trade: "remodel",
+    noun: "stone floor",
+    kind: "Cut stone",
+    style: "Random",
+    brand: "Client's choice",
+    kinds: ["Cut stone", "Slab"],
+    styles: ["Random", "Stacked"],
+    brands: ["Client's choice", "Shop-selected"],
+  },
+];
+
+export function floorMaterial(id) {
+  return FLOOR_MATERIALS.find((item) => item.id === id) || FLOOR_MATERIALS[0];
+}
+
+export function floorDefaults(id) {
+  const material = floorMaterial(id);
+  return { style: material.style, variant: material.kind, brand: material.brand };
+}
+
+export function floorTemplate(floor) {
+  const material = floorMaterial(floor.material);
+  const style = floor.style || material.style;
+  const variant = floor.variant || material.kind;
+  const brand = String(floor.brand == null ? material.brand : floor.brand).trim();
+  const area = roundQty(polygonArea(floor.points));
+  const kindPhrase = variant ? variant.charAt(0).toLowerCase() + variant.slice(1) : "";
+  const name = [style, kindPhrase, material.noun].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
+  let description = `${name.charAt(0).toUpperCase()}${name.slice(1)}, ${area} sf`;
+  if (brand && brand.toLowerCase() !== "unspecified") description += `, ${brand}`;
+  return {
+    trade: material.trade,
+    description,
+    qty: area,
+    unit: "sf",
+    notes: "Area follows the outline.",
+    symbolType: floor.material === "deck" ? "deck" : null,
+    kind: "trade",
+    style,
+    variant,
+    brand,
+  };
+}
+
+export function wallTemplate(wall, jobType, walls) {
   const trade = TRADES.some((item) => item.id === jobType) ? jobType : "remodel";
+  const exterior = wall.role !== "interior";
+  const qty = billableWallLength(wall, walls || []);
+  const full = billableWallLength({ ...wall, role: "exterior" }, []);
+  const overlap = exterior ? 0 : roundQty(Math.max(0, full - qty));
   return {
     trade,
-    description: wall.kind === "rect" ? "Room outline" : "Wall",
-    qty: roundQty(wallLength(wall)),
+    description: exterior
+      ? wall.kind === "rect"
+        ? "Exterior walls"
+        : "Exterior wall"
+      : wall.kind === "rect"
+        ? "Interior walls"
+        : "Interior wall",
+    qty,
     unit: "lf",
-    notes: "Length follows the plan.",
+    notes: overlap > 0.05 ? "Shared edge stays on the exterior wall." : exterior ? "Exterior run." : "Length follows the plan.",
     symbolType: null,
     kind: "trade",
   };

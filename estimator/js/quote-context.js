@@ -5,7 +5,8 @@
  * endpoint and use the JSON that comes back as refined scope language.
  * This module does not call the network and does not use an API key.
  * Photo bytes stay in the browser; the payload carries captions and
- * plan positions only.
+ * plan positions only. Mark lines also include style, kind, brand, and
+ * size from the mark menu.
  *
  * Expected response:
  * {
@@ -17,7 +18,7 @@
  */
 
 import { SYMBOL_LIST, TRADES, tradeLabel } from "./catalog.js";
-import { contentBounds, formatFeet, roundQty, wallLength } from "./geometry.js";
+import { billableWallLength, contentBounds, formatFeet, polygonArea, roundQty } from "./geometry.js";
 
 function sheetLabel(sheet) {
   return sheet === "exterior" ? "Exterior" : "Floor plan";
@@ -34,7 +35,7 @@ function summarize(doc) {
   const walls = doc.walls || [];
   const wallRuns = walls.filter((wall) => wall.kind === "poly").length;
   const rooms = walls.filter((wall) => wall.kind === "rect").length;
-  const wallLengthFt = roundQty(walls.reduce((sum, wall) => sum + wallLength(wall), 0));
+  const wallLengthFt = roundQty(walls.reduce((sum, wall) => sum + billableWallLength(wall, walls), 0));
   const bounds = contentBounds(doc, 0);
   let extentFt = null;
   if (bounds) {
@@ -74,11 +75,28 @@ function summarize(doc) {
   if (structure.length) text += ` ${joinList(structure)}.`;
   if (tradeMarks.length) text += ` Marks: ${joinList(tradeMarks)}.`;
   if (coordination.length) text += ` Coordination: ${joinList(coordination)}.`;
+  const floorBits = [];
+  for (const floor of doc.floors || []) {
+    const area = roundQty(polygonArea(floor.points));
+    if (area <= 0) continue;
+    const name = floor.material === "deck" ? "deck" : floor.material || "floor";
+    floorBits.push(`${area} sf ${name}`);
+  }
+  if (floorBits.length) {
+    if (!text.endsWith(".")) text += ".";
+    text += ` Floors: ${joinList(floorBits)}.`;
+  }
   if (!walls.length && !Object.keys(symbols).length) {
     text = `${sheetLabel(doc.sheet)}. Nothing drawn yet.`;
   }
 
   return { wallRuns, rooms, wallLengthFt, extentFt, symbols, text };
+}
+
+function sizeText(doc, id) {
+  const sym = (doc.symbols || []).find((item) => item.id === id);
+  if (!sym) return "";
+  return `${formatFeet(sym.w)} x ${formatFeet(sym.h)}`;
 }
 
 function photoAttachment(photo) {
@@ -103,6 +121,13 @@ export function buildQuoteContext(doc) {
     unit: line.unit || "",
     price: line.price || "",
     notes: line.notes || "",
+    style: line.style || "",
+    kind: line.variant || "",
+    brand: line.brand || "",
+    size:
+      line.sourceKind === "symbol" && line.sourceId
+        ? sizeText(doc, line.sourceId)
+        : "",
     onPlan: Boolean(line.sourceId) && !line.detached,
     detached: Boolean(line.detached),
     photoCaptions: (doc.photos || [])

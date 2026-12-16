@@ -1,10 +1,13 @@
 import { SYMBOLS } from "./catalog.js";
 import {
   dist,
+  floorRotateHandle,
   formatFeet,
   frameView,
   localToWorld,
+  polygonArea,
   segments,
+  symbolHandleList,
 } from "./geometry.js";
 
 const NAVY = "#1B2A41";
@@ -50,6 +53,86 @@ function drawSegmentLabel(ctx, zoom, a, b) {
   drawLabel(ctx, zoom, formatFeet(length), mx + nx * 1.05, my + ny * 1.05);
 }
 
+function drawFloor(ctx, floor, zoom, selected) {
+  const points = floor.points || [];
+  if (points.length < 3) return;
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(points[0].x, points[0].y);
+  for (let i = 1; i < points.length; i += 1) ctx.lineTo(points[i].x, points[i].y);
+  ctx.closePath();
+  ctx.fillStyle = floor.material === "deck" ? "#F3EFE8" : "rgba(173, 139, 85, 0.14)";
+  ctx.fill();
+  if (floor.material === "deck" || floor.material === "hardwood") {
+    ctx.save();
+    ctx.clip();
+    ctx.beginPath();
+    ctx.strokeStyle = NAVY;
+    ctx.lineWidth = 0.06;
+    const a = points[0];
+    const b = points[1];
+    const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    const nx = -(b.y - a.y) / len;
+    const ny = (b.x - a.x) / len;
+    let min = Infinity;
+    let max = -Infinity;
+    for (const point of points) {
+      const t = point.x * nx + point.y * ny;
+      min = Math.min(min, t);
+      max = Math.max(max, t);
+    }
+    for (let t = min + 0.5; t < max; t += 0.5) {
+      ctx.moveTo(nx * t - ny * 80, ny * t + nx * 80);
+      ctx.lineTo(nx * t + ny * 80, ny * t - nx * 80);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.beginPath();
+  ctx.moveTo(points[0].x, points[0].y);
+  for (let i = 1; i < points.length; i += 1) ctx.lineTo(points[i].x, points[i].y);
+  ctx.closePath();
+  ctx.strokeStyle = selected ? BRASS : NAVY;
+  ctx.lineWidth = selected ? 0.16 : 0.1;
+  ctx.stroke();
+  const center = floorRotateHandle(points).center;
+  drawLabel(ctx, zoom, `${Math.round(polygonArea(points))} sf`, center.x, center.y);
+  if (selected) {
+    const size = 9 / zoom;
+    ctx.fillStyle = "#fff";
+    ctx.strokeStyle = NAVY;
+    ctx.lineWidth = 1.2 / zoom;
+    for (const point of points) {
+      ctx.fillRect(point.x - size / 2, point.y - size / 2, size, size);
+      ctx.strokeRect(point.x - size / 2, point.y - size / 2, size, size);
+    }
+    const mid = 7 / zoom;
+    for (let i = 0; i < points.length; i += 1) {
+      const a = points[i];
+      const b = points[(i + 1) % points.length];
+      const x = (a.x + b.x) / 2;
+      const y = (a.y + b.y) / 2;
+      ctx.fillRect(x - mid / 2, y - mid / 2, mid, mid);
+      ctx.strokeRect(x - mid / 2, y - mid / 2, mid, mid);
+    }
+    const rotate = floorRotateHandle(points);
+    ctx.beginPath();
+    ctx.moveTo(rotate.center.x, rotate.center.y);
+    ctx.lineTo(rotate.x, rotate.y);
+    ctx.strokeStyle = BRASS;
+    ctx.lineWidth = 1.25 / zoom;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(rotate.x, rotate.y, 7 / zoom, 0, Math.PI * 2);
+    ctx.fillStyle = "#fff";
+    ctx.fill();
+    ctx.strokeStyle = NAVY;
+    ctx.lineWidth = 1.4 / zoom;
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function drawWall(ctx, wall, zoom, selected) {
   ctx.beginPath();
   if (wall.kind === "rect") {
@@ -65,7 +148,7 @@ function drawWall(ctx, wall, zoom, selected) {
   ctx.lineCap = "square";
   ctx.miterLimit = 2;
   ctx.strokeStyle = NAVY;
-  ctx.lineWidth = 0.42;
+  ctx.lineWidth = wall.role === "interior" ? 0.22 : 0.46;
   ctx.stroke();
   if (selected) {
     ctx.strokeStyle = BRASS;
@@ -305,12 +388,32 @@ function drawSymbol(ctx, sym, zoom, { selected, showTag, showSize }) {
     ctx.setLineDash([5 / zoom, 4 / zoom]);
     ctx.strokeRect(-sym.w / 2 - pad, -sym.h / 2 - pad, sym.w + pad * 2, sym.h + pad * 2);
     ctx.setLineDash([]);
-    const handle = 8 / zoom;
-    ctx.fillStyle = "#fff";
-    ctx.strokeStyle = NAVY;
-    ctx.lineWidth = 1 / zoom;
-    ctx.fillRect(sym.w / 2 - handle / 2, sym.h / 2 - handle / 2, handle, handle);
-    ctx.strokeRect(sym.w / 2 - handle / 2, sym.h / 2 - handle / 2, handle, handle);
+    const handles = symbolHandleList(sym, zoom);
+    const rotate = handles.find((handle) => handle.kind === "rotate");
+    ctx.beginPath();
+    ctx.moveTo(0, -sym.h / 2);
+    ctx.lineTo(rotate.lx, rotate.ly);
+    ctx.lineWidth = 1.25 / zoom;
+    ctx.strokeStyle = BRASS;
+    ctx.stroke();
+    for (const handle of handles) {
+      if (handle.kind === "rotate") {
+        ctx.beginPath();
+        ctx.arc(handle.lx, handle.ly, 7 / zoom, 0, Math.PI * 2);
+        ctx.fillStyle = "#fff";
+        ctx.fill();
+        ctx.lineWidth = 1.4 / zoom;
+        ctx.strokeStyle = NAVY;
+        ctx.stroke();
+      } else {
+        const size = (handle.kind === "corner" ? 9 : 7) / zoom;
+        ctx.fillStyle = "#fff";
+        ctx.strokeStyle = NAVY;
+        ctx.lineWidth = 1.2 / zoom;
+        ctx.fillRect(handle.lx - size / 2, handle.ly - size / 2, size, size);
+        ctx.strokeRect(handle.lx - size / 2, handle.ly - size / 2, size, size);
+      }
+    }
     ctx.restore();
   }
 }
@@ -322,7 +425,7 @@ function drawDraft(ctx, draft, zoom) {
   ctx.fillStyle = "rgba(27, 42, 65, 0.04)";
   ctx.lineWidth = 0.28;
   ctx.setLineDash([0.35, 0.22]);
-  if (draft.kind === "poly" && draft.points.length) {
+  if ((draft.kind === "poly" || draft.kind === "floor") && draft.points.length) {
     ctx.beginPath();
     ctx.moveTo(draft.points[0].x, draft.points[0].y);
     for (let i = 1; i < draft.points.length; i += 1) {
@@ -498,6 +601,9 @@ export function drawPlan(ctx, width, height, view, doc, options = {}) {
   drawGrid(ctx, width, height, view);
 
   const selection = options.exportMode ? null : options.selection;
+  for (const floor of doc.floors || []) {
+    drawFloor(ctx, floor, zoom, selection?.kind === "floor" && selection.id === floor.id);
+  }
   for (const wall of doc.walls || []) {
     drawWall(ctx, wall, zoom, selection?.kind === "wall" && selection.id === wall.id);
   }
@@ -528,7 +634,7 @@ export function drawPlan(ctx, width, height, view, doc, options = {}) {
   drawRuler(ctx, width, height, view);
   drawScaleBar(ctx, width, height, view);
 
-  const empty = !(doc.walls || []).length && !(doc.symbols || []).length && !planPhotos.length && !options.draft;
+  const empty = !(doc.walls || []).length && !(doc.floors || []).length && !(doc.symbols || []).length && !planPhotos.length && !options.draft;
   if (empty && !options.exportMode) {
     ctx.save();
     ctx.fillStyle = "#5B636E";

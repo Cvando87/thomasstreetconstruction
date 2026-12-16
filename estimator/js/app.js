@@ -1,15 +1,43 @@
-import { SYMBOL_LIST, SYMBOLS, TRADES, symbolTemplate, wallTemplate } from "./catalog.js";
+import {
+  MARKS,
+  SYMBOL_LIST,
+  SYMBOLS,
+  TRADES,
+  floorDefaults,
+  floorMaterial,
+  floorTemplate,
+  kindDepth,
+  markDefaults,
+  symbolTemplate,
+  wallTemplate,
+} from "./catalog.js";
 import { drawPlan, paintSymbolIcon } from "./draw.js";
 import {
+  billableWallLength,
   clamp,
   dist,
   formatFeet,
   frameView,
-  hitHandle,
+  floorRotateHandle,
+  hitPolygonEdge,
+  hitPolygonVertex,
   hitSymbol,
+  hitSymbolHandle,
   hitWall,
+  movePolygonEdge,
+  polygonArea,
+  polygonCentroid,
+  pointInPolygon,
+  resizeSymbol,
+  rotatePoints,
   roundQty,
+  snapAngleToWalls,
+  snapFloorPoint,
+  snapInteriorWall,
   snapPoint,
+  snapPolygonToWalls,
+  snapSymbolPose,
+  snapToExteriorPoint,
   snapValue,
   wallLength,
   worldToLocal,
@@ -32,6 +60,9 @@ const ui = {
   pan: null,
   gesture: null,
   focusLineId: null,
+  snapLabel: "",
+  wallRole: "exterior",
+  floorMaterial: "deck",
 };
 const past = [];
 const scopeRows = new Map();
@@ -55,6 +86,7 @@ function defaultProject() {
     snap: true,
     view: { panX: 48, panY: 48, zoom: 16 },
     walls: [],
+    floors: [],
     symbols: [],
     lines: [],
     photos: [],
@@ -85,8 +117,9 @@ function normalize(raw) {
     panY: Number.isFinite(view.panY) ? view.panY : 48,
     zoom: clamp(Number.isFinite(view.zoom) ? view.zoom : 16, 6, 80),
   };
-  project.walls = Array.isArray(raw.walls) ? raw.walls.filter(validWall) : [];
-  project.symbols = Array.isArray(raw.symbols) ? raw.symbols.filter(validSymbol) : [];
+  project.walls = Array.isArray(raw.walls) ? raw.walls.map(cleanWall).filter(Boolean) : [];
+  project.floors = Array.isArray(raw.floors) ? raw.floors.map(cleanFloor).filter(Boolean) : [];
+  project.symbols = Array.isArray(raw.symbols) ? raw.symbols.map(cleanSymbol).filter(Boolean) : [];
   project.lines = Array.isArray(raw.lines) ? raw.lines.filter((line) => line && line.id).map(cleanLine) : [];
   project.photos = Array.isArray(raw.photos) ? raw.photos.filter(validPhoto) : [];
   return project;
@@ -105,6 +138,38 @@ function validWall(wall) {
   );
 }
 
+function cleanWall(wall) {
+  if (!validWall(wall)) return null;
+  const role = wall.role === "interior" || wall.role === "exterior" ? wall.role : wall.kind === "rect" ? "interior" : "exterior";
+  if (wall.kind === "rect") {
+    return { id: String(wall.id), kind: "rect", x: wall.x, y: wall.y, w: wall.w, h: wall.h, role };
+  }
+  return {
+    id: String(wall.id),
+    kind: "poly",
+    role,
+    closed: Boolean(wall.closed),
+    points: wall.points.map((point) => ({ x: point.x, y: point.y })),
+  };
+}
+
+function cleanFloor(floor) {
+  const material = floorMaterial(floor?.material);
+  const points = Array.isArray(floor?.points)
+    ? floor.points.filter((point) => Number.isFinite(point?.x) && Number.isFinite(point?.y))
+    : [];
+  if (!floor?.id || points.length < 3) return null;
+  const defaults = floorDefaults(material.id);
+  return {
+    id: String(floor.id),
+    material: material.id,
+    points: points.map((point) => ({ x: point.x, y: point.y })),
+    style: material.styles.includes(floor.style) ? floor.style : defaults.style,
+    variant: material.kinds.includes(floor.variant) ? floor.variant : defaults.variant,
+    brand: typeof floor.brand === "string" ? floor.brand : defaults.brand,
+  };
+}
+
 function validSymbol(sym) {
   return (
     sym?.id &&
@@ -115,6 +180,27 @@ function validSymbol(sym) {
   );
 }
 
+function cleanSymbol(sym) {
+  if (!validSymbol(sym)) return null;
+  const mark = MARKS[sym.type];
+  const defaults = markDefaults(sym.type);
+  let rot = Number(sym.rot);
+  if (!Number.isFinite(rot)) rot = 0;
+  rot = ((rot % 360) + 360) % 360;
+  return {
+    id: String(sym.id),
+    type: sym.type,
+    x: sym.x,
+    y: sym.y,
+    w: sym.w,
+    h: sym.h,
+    rot,
+    style: mark.styles.includes(sym.style) ? sym.style : defaults.style,
+    variant: mark.kinds.some((item) => item.id === sym.variant) ? sym.variant : defaults.variant,
+    brand: typeof sym.brand === "string" ? sym.brand : defaults.brand,
+  };
+}
+
 function validPhoto(photo) {
   return photo?.id && typeof photo.dataUrl === "string" && photo.dataUrl.startsWith("data:image/");
 }
@@ -122,7 +208,7 @@ function validPhoto(photo) {
 function cleanLine(line) {
   return {
     id: String(line.id),
-    sourceKind: line.sourceKind === "wall" || line.sourceKind === "symbol" ? line.sourceKind : null,
+    sourceKind: line.sourceKind === "wall" || line.sourceKind === "symbol" || line.sourceKind === "floor" ? line.sourceKind : null,
     sourceId: line.sourceId ? String(line.sourceId) : null,
     detached: Boolean(line.detached),
     trade: TRADES.some((trade) => trade.id === line.trade) ? line.trade : "remodel",
@@ -135,6 +221,10 @@ function cleanLine(line) {
     kind: line.kind === "coordination" ? "coordination" : "trade",
     touched: Boolean(line.touched),
     qtyLocked: Boolean(line.qtyLocked),
+    wordingLocked: Boolean(line.wordingLocked),
+    style: String(line.style || ""),
+    variant: String(line.variant || ""),
+    brand: String(line.brand || ""),
   };
 }
 
@@ -162,6 +252,7 @@ function snapshot() {
     sheet: doc.sheet,
     snap: doc.snap,
     walls: doc.walls,
+    floors: doc.floors,
     symbols: doc.symbols,
     lines: doc.lines,
     photos: doc.photos,
@@ -181,6 +272,7 @@ function restore(raw) {
   doc.sheet = data.sheet || "floor";
   doc.snap = data.snap !== false;
   doc.walls = data.walls || [];
+  doc.floors = data.floors || [];
   doc.symbols = data.symbols || [];
   doc.lines = data.lines || [];
   doc.photos = data.photos || [];
@@ -212,6 +304,9 @@ function lineById(id) {
 function symbolById(id) {
   return doc.symbols.find((sym) => sym.id === id) || null;
 }
+function floorById(id) {
+  return doc.floors.find((floor) => floor.id === id) || null;
+}
 function wallById(id) {
   return doc.walls.find((wall) => wall.id === id) || null;
 }
@@ -235,35 +330,106 @@ function baseLine(fields) {
     kind: fields.kind || "trade",
     touched: false,
     qtyLocked: false,
+    style: fields.style || "",
+    variant: fields.variant || "",
+    brand: fields.brand || "",
   });
 }
 
 function syncDerivedQty() {
   for (const line of doc.lines) {
-    if (line.qtyLocked || line.detached || !line.sourceId) continue;
+    if (line.detached || !line.sourceId) continue;
     if (line.sourceKind === "symbol") {
       const sym = symbolById(line.sourceId);
-      const spec = sym && SYMBOLS[sym.type];
-      if (spec) line.qty = spec.qty(sym);
+      if (!sym) continue;
+      const next = symbolTemplate(sym);
+      if (!line.qtyLocked) line.qty = next.qty;
+      if (!line.wordingLocked) {
+        line.description = next.description;
+        line.notes = next.notes;
+        line.style = next.style;
+        line.variant = next.variant;
+        line.brand = next.brand;
+      }
     } else if (line.sourceKind === "wall") {
       const wall = wallById(line.sourceId);
-      if (wall) line.qty = roundQty(wallLength(wall));
+      if (!wall) continue;
+      const next = wallTemplate(wall, doc.jobType, doc.walls);
+      if (!line.qtyLocked) line.qty = next.qty;
+      if (!line.wordingLocked) {
+        line.description = next.description;
+        line.notes = next.notes;
+      }
+    } else if (line.sourceKind === "floor") {
+      const floor = floorById(line.sourceId);
+      if (!floor) continue;
+      const next = floorTemplate(floor);
+      if (!line.qtyLocked) line.qty = next.qty;
+      if (!line.wordingLocked) {
+        line.description = next.description;
+        line.notes = next.notes;
+        line.trade = next.trade;
+        line.unit = next.unit;
+        line.style = next.style;
+        line.variant = next.variant;
+        line.brand = next.brand;
+      }
     }
   }
+}
+
+function poseFor(sym, point) {
+  return snapSymbolPose(sym, point, {
+    walls: doc.walls,
+    symbols: doc.symbols,
+    grid: doc.snap,
+    mount: MARKS[sym.type]?.mount || "center",
+    selfId: sym.id,
+  });
+}
+
+function snapStatus(pose) {
+  if (pose?.snapped === "wall") return "Snapped to the wall.";
+  if (pose?.snapped === "symbol") {
+    const label = SYMBOLS[pose.symbolType]?.label || "mark";
+    return `Snapped to the ${label.toLowerCase()}.`;
+  }
+  return "";
+}
+
+function reseatSymbol(sym) {
+  const pose = poseFor(sym, { x: sym.x, y: sym.y });
+  if (!pose.snapped) return;
+  sym.x = pose.x;
+  sym.y = pose.y;
+  sym.rot = pose.rot;
+}
+
+function unlockWording(sym) {
+  const line = doc.lines.find((item) => item.sourceKind === "symbol" && item.sourceId === sym.id && !item.detached);
+  if (line) line.wordingLocked = false;
+}
+
+function unlockFloor(floor) {
+  const line = doc.lines.find((item) => item.sourceKind === "floor" && item.sourceId === floor.id && !item.detached);
+  if (line) line.wordingLocked = false;
 }
 
 function placeSymbol(type, point) {
   const spec = SYMBOLS[type];
   if (!spec) return;
+  const defaults = markDefaults(type);
+  const pose = poseFor({ id: "new", type, w: spec.w, h: spec.h, rot: 0 }, point);
   remember();
   const sym = {
     id: uid("sym"),
     type,
-    x: point.x,
-    y: point.y,
+    x: pose.x,
+    y: pose.y,
     w: spec.w,
     h: spec.h,
-    rot: 0,
+    rot: pose.rot,
+    ...defaults,
   };
   doc.symbols.push(sym);
   const line = baseLine({ ...symbolTemplate(sym), sourceKind: "symbol", sourceId: sym.id });
@@ -272,23 +438,35 @@ function placeSymbol(type, point) {
   ui.focusLineId = line.id;
   saveNow();
   syncAll();
-  setStatus(`Placed ${spec.label.toLowerCase()}. Click to place another, or Esc to stop.`);
+  const snapped = snapStatus(pose);
+  setStatus(snapped || `Placed ${spec.label.toLowerCase()}. Click to place another, or Esc to stop.`);
 }
 
 function addWall(wall) {
+  if (wall.role === "interior") snapInteriorWall(wall, doc.walls, doc.snap);
   remember();
   doc.walls.push(wall);
-  const line = baseLine({ ...wallTemplate(wall, doc.jobType), sourceKind: "wall", sourceId: wall.id });
+  const line = baseLine({ ...wallTemplate(wall, doc.jobType, doc.walls), sourceKind: "wall", sourceId: wall.id });
   doc.lines.push(line);
   ui.selection = { kind: "wall", id: wall.id };
   ui.focusLineId = line.id;
   ui.draft = null;
   saveNow();
   syncAll();
-  setStatus(wall.kind === "rect" ? "Room added to the scope." : "Wall added to the scope.");
+  const overlap = wall.role === "interior" && wallLength(wall) - billableWallLength(wall, doc.walls) > 0.05;
+  setStatus(
+    overlap
+      ? "Interior wall snapped to the exterior. The shared edge stays on the exterior run."
+      : wall.kind === "rect"
+        ? "Room added to the scope."
+        : wall.role === "interior"
+          ? "Interior wall added to the scope."
+          : "Exterior wall added to the scope.",
+  );
 }
 
 function addWallPoint(point) {
+  point = ui.wallRole === "interior" ? snapToExteriorPoint(point, doc.walls, doc.snap) : snapPoint(point, doc.snap);
   if (!ui.draft || ui.draft.kind !== "poly") {
     ui.draft = { kind: "poly", points: [point], cursor: point };
     syncChrome();
@@ -327,12 +505,14 @@ function finishWall() {
   addWall({
     id: uid("wall"),
     kind: "poly",
+    role: ui.wallRole === "interior" ? "interior" : "exterior",
     points,
     closed: Boolean(draft.closed),
   });
 }
 
 function roomClick(point) {
+  point = snapToExteriorPoint(point, doc.walls, doc.snap);
   if (!ui.draft || ui.draft.kind !== "rect") {
     ui.draft = { kind: "rect", anchor: point, cursor: point };
     syncChrome();
@@ -351,7 +531,78 @@ function roomClick(point) {
     setStatus("A room needs at least a foot each way.");
     return;
   }
-  addWall({ id: uid("wall"), kind: "rect", x, y, w, h });
+  addWall({ id: uid("wall"), kind: "rect", role: "interior", x, y, w, h });
+}
+
+function addFloor(floor) {
+  remember();
+  doc.floors.push(floor);
+  const line = baseLine({ ...floorTemplate(floor), sourceKind: "floor", sourceId: floor.id });
+  doc.lines.push(line);
+  ui.selection = { kind: "floor", id: floor.id };
+  ui.focusLineId = line.id;
+  ui.draft = null;
+  ui.tool = "select";
+  saveNow();
+  syncAll();
+  setStatus(`${floorMaterial(floor.material).label} added to the scope. Drag a corner or a side to change the area.`);
+}
+
+function addFloorPoint(point) {
+  point = snapFloorPoint(point, { walls: doc.walls, floors: doc.floors, grid: doc.snap });
+  if (!ui.draft || ui.draft.kind !== "floor") {
+    ui.draft = { kind: "floor", material: ui.floorMaterial, points: [point], cursor: point };
+    syncChrome();
+    draw();
+    return;
+  }
+  const points = ui.draft.points;
+  const last = points[points.length - 1];
+  if (dist(last, point) < 0.25) return;
+  if (points.length >= 3 && dist(points[0], point) < 0.75) {
+    finishFloor();
+    return;
+  }
+  points.push(point);
+  ui.draft.cursor = point;
+  syncChrome();
+  draw();
+}
+
+function finishFloor() {
+  const draft = ui.draft;
+  if (!draft || draft.kind !== "floor") return;
+  const points = draft.points.filter((point, index, all) => index === 0 || dist(point, all[index - 1]) >= 0.2);
+  ui.draft = null;
+  if (points.length < 3 || polygonArea(points) < 1) {
+    syncChrome();
+    draw();
+    setStatus("A floor needs a closed outline with some area.");
+    return;
+  }
+  const defaults = floorDefaults(draft.material || ui.floorMaterial);
+  addFloor({
+    id: uid("floor"),
+    material: draft.material || ui.floorMaterial,
+    points,
+    ...defaults,
+  });
+}
+
+function floorRect(material, center) {
+  const w = material === "deck" ? 12 : 10;
+  const h = material === "deck" ? 10 : 8;
+  return {
+    id: uid("floor"),
+    material,
+    ...floorDefaults(material),
+    points: [
+      { x: center.x - w / 2, y: center.y - h / 2 },
+      { x: center.x + w / 2, y: center.y - h / 2 },
+      { x: center.x + w / 2, y: center.y + h / 2 },
+      { x: center.x - w / 2, y: center.y + h / 2 },
+    ],
+  };
 }
 
 function releaseLine(line) {
@@ -385,6 +636,11 @@ function deleteSelection() {
     doc.walls = doc.walls.filter((wall) => wall.id !== sel.id);
     if (line) releaseLine(line);
     else setStatus("Mark removed.");
+  } else if (sel.kind === "floor") {
+    const line = doc.lines.find((item) => item.sourceKind === "floor" && item.sourceId === sel.id && !item.detached);
+    doc.floors = doc.floors.filter((floor) => floor.id !== sel.id);
+    if (line) releaseLine(line);
+    else setStatus("Floor removed.");
   } else if (sel.kind === "symbol") {
     const line = doc.lines.find((item) => item.sourceKind === "symbol" && item.sourceId === sel.id && !item.detached);
     doc.symbols = doc.symbols.filter((sym) => sym.id !== sel.id);
@@ -436,6 +692,16 @@ function hitTest(world) {
       return { kind: "symbol", id: doc.symbols[i].id };
     }
   }
+  for (let i = doc.floors.length - 1; i >= 0; i -= 1) {
+    const floor = doc.floors[i];
+    if (
+      pointInPolygon(world, floor.points) ||
+      hitPolygonVertex(floor.points, world, zoom) >= 0 ||
+      hitPolygonEdge(floor.points, world, zoom) >= 0
+    ) {
+      return { kind: "floor", id: floor.id };
+    }
+  }
   for (let i = doc.walls.length - 1; i >= 0; i -= 1) {
     if (hitWall(doc.walls[i], world, zoom)) return { kind: "wall", id: doc.walls[i].id };
   }
@@ -473,7 +739,13 @@ function beginPan(event, origin) {
 
 function beginDrag(event, hit, mode) {
   const item =
-    hit.kind === "symbol" ? symbolById(hit.id) : hit.kind === "wall" ? wallById(hit.id) : photoById(hit.id);
+    hit.kind === "symbol"
+      ? symbolById(hit.id)
+      : hit.kind === "wall"
+        ? wallById(hit.id)
+        : hit.kind === "floor"
+          ? floorById(hit.id)
+          : photoById(hit.id);
   if (!item) return;
   ui.drag = {
     mode,
@@ -484,6 +756,10 @@ function beginDrag(event, hit, mode) {
     origin: JSON.parse(JSON.stringify(item)),
     snapshot: snapshot(),
     moved: false,
+    handle: hit.handle || null,
+    vertex: hit.vertex,
+    edge: hit.edge,
+    center: hit.kind === "floor" ? polygonCentroid(item.points) : null,
   };
 }
 
@@ -492,27 +768,65 @@ function applyDrag(world) {
   if (!drag) return;
   const dx = world.x - drag.start.x;
   const dy = world.y - drag.start.y;
-  if (drag.mode === "resize") {
+  if (drag.mode === "resize" || drag.mode === "rotate") {
     const sym = symbolById(drag.id);
     const spec = SYMBOLS[sym.type];
-    const local = worldToLocal(drag.origin, world.x, world.y);
-    sym.x = drag.origin.x;
-    sym.y = drag.origin.y;
-    sym.rot = drag.origin.rot || 0;
-    sym.w = clamp(snapValue(Math.abs(local.x) * 2, doc.snap), spec.minW, 80);
-    sym.h = clamp(snapValue(Math.abs(local.y) * 2, doc.snap), spec.minH, 80);
+    const cursor = drag.mode === "resize" ? snapPoint(world, doc.snap) : world;
+    const next = resizeSymbol(drag.origin, drag.handle, cursor, doc.snap);
+    if (drag.mode === "rotate") next.rot = snapAngleToWalls(next.rot, drag.origin, doc.walls);
+    sym.x = next.x;
+    sym.y = next.y;
+    sym.rot = next.rot;
+    sym.w = clamp(next.w, spec.minW, 80);
+    sym.h = clamp(next.h, spec.minH, 80);
     drag.moved = true;
+    unlockWording(sym);
+    syncDerivedQty();
+    return;
+  }
+  if (drag.mode === "vertex" || drag.mode === "edge" || drag.mode === "floor-rotate") {
+    const floor = floorById(drag.id);
+    if (!floor) return;
+    if (drag.mode === "vertex") {
+      const point = snapFloorPoint(world, { walls: doc.walls, floors: doc.floors, selfId: floor.id, grid: doc.snap });
+      floor.points[drag.vertex] = point;
+    } else if (drag.mode === "edge") {
+      const cursor = snapFloorPoint(world, { walls: doc.walls, floors: doc.floors, selfId: floor.id, grid: doc.snap });
+      floor.points = movePolygonEdge(drag.origin.points, drag.edge, cursor, doc.snap);
+    } else {
+      const center = drag.center;
+      const start = Math.atan2(drag.start.y - center.y, drag.start.x - center.x);
+      const now = Math.atan2(world.y - center.y, world.x - center.x);
+      const delta = Math.round((((now - start) * 180) / Math.PI) / 15) * 15;
+      floor.points = rotatePoints(drag.origin.points, center, delta);
+    }
+    drag.moved = true;
+    unlockFloor(floor);
+    syncDerivedQty();
     return;
   }
   if (Math.hypot(dx, dy) > 0.08) drag.moved = true;
   if (drag.kind === "symbol") {
     const sym = symbolById(drag.id);
-    sym.x = snapValue(drag.origin.x + dx, doc.snap);
-    sym.y = snapValue(drag.origin.y + dy, doc.snap);
+    const free = { x: drag.origin.x + dx, y: drag.origin.y + dy };
+    const pose = poseFor({ ...drag.origin, type: sym.type }, free);
+    sym.x = pose.x;
+    sym.y = pose.y;
+    sym.rot = pose.rot;
+    ui.snapLabel = snapStatus(pose);
   } else if (drag.kind === "photo") {
     const photo = photoById(drag.id);
     photo.x = snapValue(drag.origin.x + dx, doc.snap);
     photo.y = snapValue(drag.origin.y + dy, doc.snap);
+  } else if (drag.kind === "floor") {
+    const floor = floorById(drag.id);
+    const moved = drag.origin.points.map((point) => ({
+      x: point.x + dx,
+      y: point.y + dy,
+    }));
+    floor.points = snapPolygonToWalls(moved, doc.walls);
+    const shifted = floor.points.some((point, index) => dist(point, moved[index]) > 0.05);
+    ui.snapLabel = shifted ? "Snapped to the wall." : "";
   } else if (drag.kind === "wall") {
     const wall = wallById(drag.id);
     if (wall.kind === "rect") {
@@ -524,12 +838,18 @@ function applyDrag(world) {
         y: snapValue(point.y + dy, doc.snap),
       }));
     }
+    if (wall.role === "interior") {
+      snapInteriorWall(wall, doc.walls, doc.snap);
+      ui.snapLabel = "Snapped to the exterior wall.";
+    }
   }
 }
 
 function finishDrag() {
   const drag = ui.drag;
+  const snapped = ui.snapLabel;
   ui.drag = null;
+  ui.snapLabel = "";
   if (drag?.moved) {
     past.push(drag.snapshot);
     if (past.length > 25) past.shift();
@@ -538,6 +858,7 @@ function finishDrag() {
   }
   syncCursor();
   syncAll();
+  if (drag?.moved && snapped) setStatus(snapped);
 }
 
 function onPointerDown(event) {
@@ -554,14 +875,36 @@ function onPointerDown(event) {
   const world = eventToWorld(event);
   ui.gesture = { x: event.clientX, y: event.clientY, pointerId: event.pointerId, world };
 
-  const placing = ui.pendingPhoto || ui.armed || ui.tool === "wall" || ui.tool === "room";
+  const placing = ui.pendingPhoto || ui.armed || ui.tool === "wall" || ui.tool === "room" || ui.tool === "floor";
   if (placing) return;
 
   if (ui.selection?.kind === "symbol") {
     const sym = symbolById(ui.selection.id);
-    if (sym && hitHandle(sym, world.x, world.y, doc.view.zoom)) {
-      beginDrag(event, ui.selection, "resize");
+    const handle = sym && hitSymbolHandle(sym, world.x, world.y, doc.view.zoom);
+    if (handle) {
+      beginDrag(event, { kind: "symbol", id: sym.id, handle }, handle.kind === "rotate" ? "rotate" : "resize");
       return;
+    }
+  }
+  if (ui.selection?.kind === "floor") {
+    const floor = floorById(ui.selection.id);
+    if (floor) {
+      const grip = floorRotateHandle(floor.points);
+      const radius = Math.max(0.48, 13 / doc.view.zoom);
+      if (Math.hypot(world.x - grip.x, world.y - grip.y) <= radius) {
+        beginDrag(event, { kind: "floor", id: floor.id }, "floor-rotate");
+        return;
+      }
+      const vertex = hitPolygonVertex(floor.points, world, doc.view.zoom);
+      if (vertex >= 0) {
+        beginDrag(event, { kind: "floor", id: floor.id, vertex }, "vertex");
+        return;
+      }
+      const edge = hitPolygonEdge(floor.points, world, doc.view.zoom);
+      if (edge >= 0) {
+        beginDrag(event, { kind: "floor", id: floor.id, edge }, "edge");
+        return;
+      }
     }
   }
   const hit = hitTest(world);
@@ -589,6 +932,11 @@ function onPointerMove(event) {
     applyDrag(world);
     draw();
     syncInspector();
+    syncScope();
+    syncSummary();
+    const hint = ui.snapLabel || hintText();
+    const hintEl = document.getElementById("hint");
+    if (hintEl.textContent !== hint) hintEl.textContent = hint;
     return;
   }
   if (ui.gesture?.empty && ui.gesture.pointerId === event.pointerId) {
@@ -599,7 +947,13 @@ function onPointerMove(event) {
     return;
   }
   if (ui.draft) {
-    ui.draft.cursor = snapPoint(world, doc.snap);
+    if (ui.draft.kind === "floor") {
+      ui.draft.cursor = snapFloorPoint(world, { walls: doc.walls, floors: doc.floors, grid: doc.snap });
+    } else if (ui.tool === "wall" && ui.wallRole === "interior" || ui.tool === "room") {
+      ui.draft.cursor = snapToExteriorPoint(world, doc.walls, doc.snap);
+    } else {
+      ui.draft.cursor = snapPoint(world, doc.snap);
+    }
     draw();
   }
 }
@@ -637,6 +991,10 @@ function onPointerUp(event) {
   }
   if (ui.tool === "room") {
     roomClick(point);
+    return;
+  }
+  if (ui.tool === "floor") {
+    addFloorPoint(point);
     return;
   }
   if (gesture.empty) {
@@ -687,7 +1045,7 @@ function fitView() {
 
 function overlay() {
   let snapCursor = null;
-  if (ui.cursor && (ui.pendingPhoto || ui.armed || ui.tool === "wall" || ui.tool === "room")) {
+  if (ui.cursor && (ui.pendingPhoto || ui.armed || ui.tool === "wall" || ui.tool === "room" || ui.tool === "floor")) {
     snapCursor = snapPoint(ui.cursor, doc.snap);
   }
   return {
@@ -719,13 +1077,22 @@ function hintText() {
     return `Click the plan to place a ${label}.`;
   }
   if (ui.tool === "wall") {
-    return ui.draft ? "Click the next point. Finish closes the run." : "Click to start a wall.";
+    if (ui.wallRole === "interior") {
+      return ui.draft
+        ? "Click the next point. It snaps to the exterior wall."
+        : "Click to start an interior wall. A shared edge stays on the exterior run.";
+    }
+    return ui.draft ? "Click the next point. Finish closes the run." : "Click to start an exterior wall.";
   }
   if (ui.tool === "room") {
-    return ui.draft ? "Click the opposite corner." : "Click the first corner of a room.";
+    return ui.draft ? "Click the opposite corner." : "Click the first corner of a room. Edges on the exterior wall are not counted twice.";
+  }
+  if (ui.tool === "floor") {
+    const label = floorMaterial(ui.floorMaterial).label.toLowerCase();
+    return ui.draft ? `Click the next corner of the ${label}. Enter closes it.` : `Click to start a ${label} outline.`;
   }
   if (ui.tool === "pan") return "Drag the sheet. The wheel zooms.";
-  return "Drag a mark to move it. The wheel zooms. Delete removes the selection.";
+  return "Drag a mark onto a wall or another mark. It snaps and turns to match.";
 }
 
 function syncMeta() {
@@ -741,7 +1108,7 @@ function syncCursor() {
   if (ui.pan) canvas.style.cursor = "grabbing";
   else if (ui.drag) canvas.style.cursor = "grabbing";
   else if (ui.space || ui.tool === "pan") canvas.style.cursor = "grab";
-  else if (ui.pendingPhoto || ui.armed || ui.tool === "wall" || ui.tool === "room") canvas.style.cursor = "crosshair";
+  else if (ui.pendingPhoto || ui.armed || ui.tool === "wall" || ui.tool === "room" || ui.tool === "floor") canvas.style.cursor = "crosshair";
   else canvas.style.cursor = "default";
 }
 
@@ -756,6 +1123,16 @@ function syncTools() {
     button.classList.toggle("is-armed", on);
     button.setAttribute("aria-pressed", on ? "true" : "false");
   }
+  for (const button of document.querySelectorAll("[data-wall-role]")) {
+    const on = button.dataset.wallRole === ui.wallRole;
+    button.classList.toggle("is-on", on);
+    button.setAttribute("aria-pressed", on ? "true" : "false");
+  }
+  for (const button of document.querySelectorAll("[data-floor]")) {
+    const on = button.dataset.floor === ui.floorMaterial;
+    button.classList.toggle("is-on", on);
+    button.setAttribute("aria-pressed", on ? "true" : "false");
+  }
 }
 
 function syncBanner() {
@@ -767,8 +1144,12 @@ function syncBanner() {
   else if (ui.draft?.kind === "poly") {
     text = ui.draft.points.length >= 2 ? "Click the next point, or finish the wall." : "Click the next point.";
     showDone = ui.draft.points.length >= 2;
+  } else if (ui.draft?.kind === "floor") {
+    text = ui.draft.points.length >= 3 ? "Click the next corner, or finish the outline." : "Click the next corner.";
+    showDone = ui.draft.points.length >= 3;
   } else if (ui.draft?.kind === "rect") text = "Click the opposite corner.";
   else if (ui.armed) text = `Click the plan to place a ${SYMBOLS[ui.armed].label.toLowerCase()}.`;
+  done.textContent = ui.draft?.kind === "floor" ? "Finish floor" : "Finish wall";
   banner.classList.toggle("is-on", Boolean(text));
   document.getElementById("bannerText").textContent = text;
   done.hidden = !showDone;
@@ -810,11 +1191,12 @@ function syncInspector() {
   if (!sel) {
     const note = document.createElement("p");
     note.className = "group-note";
-    note.textContent = "Select a mark to move it, resize it, or remove it.";
+    note.textContent = "Select a mark to set its style, size, kind, and brand.";
     root.append(note);
     return;
   }
   if (sel.kind === "symbol") buildSymbolInspector(root, sel.id);
+  else if (sel.kind === "floor") buildFloorInspector(root, sel.id);
   else if (sel.kind === "wall") buildWallInspector(root, sel.id);
   else buildPhotoInspector(root, sel.id);
 }
@@ -827,26 +1209,50 @@ function patchInspector(root) {
       const input = root.querySelector(`[data-bind="${name}"]`);
       if (input && document.activeElement !== input) input.value = String(roundQty(sym[name]));
     }
+    const readout = root.querySelector("[data-size]");
+    if (readout) readout.textContent = `${formatFeet(sym.w)} x ${formatFeet(sym.h)}`;
+    for (const name of ["style", "variant", "brand"]) {
+      const field = root.querySelector(`[data-field="${name}"]`);
+      if (field && document.activeElement !== field && field.value !== sym[name]) field.value = sym[name];
+    }
+  }
+  if (ui.selection?.kind === "floor") {
+    const floor = floorById(ui.selection.id);
+    const readout = root.querySelector("[data-size]");
+    if (floor && readout) readout.textContent = `${roundQty(polygonArea(floor.points))} sf`;
   }
   if (ui.selection?.kind === "wall") {
     const wall = wallById(ui.selection.id);
     const read = root.querySelector("[data-readout]");
-    if (wall && read) read.textContent = formatFeet(wallLength(wall));
+    if (wall && read) read.textContent = formatFeet(billableWallLength(wall, doc.walls));
   }
 }
 
 function buildSymbolInspector(root, id) {
   const sym = symbolById(id);
   const spec = sym && SYMBOLS[sym.type];
-  if (!spec) return;
+  const mark = sym && MARKS[sym.type];
+  if (!spec || !mark) return;
   const name = document.createElement("p");
   name.className = "inspector-name";
   name.textContent = spec.label;
-  root.append(name);
+  const menu = document.createElement("div");
+  menu.className = "mark-menu";
+  menu.append(
+    choiceField(id, "variant", "Kind", mark.kinds.map((item) => item.id), true),
+    choiceField(id, "style", "Style", mark.styles, false),
+  );
+  const sizeLabel = document.createElement("p");
+  sizeLabel.className = "group-note";
+  sizeLabel.textContent = "Size";
+  const readout = document.createElement("p");
+  readout.className = "size-readout";
+  readout.dataset.size = "1";
+  readout.textContent = `${formatFeet(sym.w)} x ${formatFeet(sym.h)}`;
   const grid = document.createElement("div");
   grid.className = "inspector-grid";
   grid.append(sizeField(id, "w", "Width"), sizeField(id, "h", "Depth"));
-  root.append(grid);
+  menu.append(sizeLabel, readout, grid, brandField(id, mark));
   const actions = document.createElement("div");
   actions.className = "line-actions";
   const rotate = document.createElement("button");
@@ -860,7 +1266,86 @@ function buildSymbolInspector(root, id) {
   remove.textContent = "Delete";
   remove.addEventListener("click", deleteSelection);
   actions.append(rotate, remove);
-  root.append(actions);
+  root.append(name, menu, actions);
+}
+
+function choiceField(id, key, label, options, adjustsDepth) {
+  const wrap = document.createElement("label");
+  wrap.textContent = label;
+  const select = document.createElement("select");
+  select.dataset.field = key;
+  for (const option of options) {
+    const item = document.createElement("option");
+    item.value = option;
+    item.textContent = option;
+    select.append(item);
+  }
+  select.value = symbolById(id)?.[key] || options[0];
+  select.addEventListener("change", () => {
+    const sym = symbolById(id);
+    if (!sym) return;
+    remember();
+    if (adjustsDepth) {
+      const prevDepth = kindDepth(sym.type, sym.variant);
+      const nextDepth = kindDepth(sym.type, select.value);
+      const spec = SYMBOLS[sym.type];
+      const stillDefault = prevDepth == null ? Math.abs(sym.h - spec.h) < 0.02 : Math.abs(sym.h - prevDepth) < 0.02;
+      sym.variant = select.value;
+      if (nextDepth != null && stillDefault) sym.h = Math.max(nextDepth, spec.minH);
+    } else {
+      sym[key] = select.value;
+    }
+    unlockWording(sym);
+    reseatSymbol(sym);
+    syncDerivedQty();
+    saveNow();
+    syncAll();
+  });
+  wrap.append(select);
+  return wrap;
+}
+
+function brandField(id, mark) {
+  const wrap = document.createElement("label");
+  wrap.textContent = "Brand";
+  const input = document.createElement("input");
+  input.type = "text";
+  input.dataset.field = "brand";
+  input.autocomplete = "off";
+  input.setAttribute("aria-label", "Brand");
+  input.value = symbolById(id)?.brand || "";
+  const listId = `brands-${id}`;
+  input.setAttribute("list", listId);
+  const list = document.createElement("datalist");
+  list.id = listId;
+  for (const brand of mark.brands) {
+    const option = document.createElement("option");
+    option.value = brand;
+    list.append(option);
+  }
+  let before = "";
+  let edited = false;
+  input.addEventListener("focus", () => {
+    before = snapshot();
+    edited = false;
+  });
+  input.addEventListener("input", () => {
+    const sym = symbolById(id);
+    if (!sym) return;
+    if (!edited) {
+      past.push(before);
+      if (past.length > 25) past.shift();
+      edited = true;
+    }
+    sym.brand = input.value;
+    unlockWording(sym);
+    syncDerivedQty();
+    syncScope();
+    syncSummary();
+    scheduleSave();
+  });
+  wrap.append(input, list);
+  return wrap;
 }
 
 function sizeField(id, name, label) {
@@ -890,10 +1375,14 @@ function sizeField(id, name, label) {
     }
     const min = name === "w" ? spec.minW : spec.minH;
     sym[name] = clamp(value, min, 80);
+    unlockWording(sym);
+    reseatSymbol(sym);
     syncDerivedQty();
     draw();
     syncScope();
     syncSummary();
+    const readout = document.querySelector("#inspector [data-size]");
+    if (readout) readout.textContent = `${formatFeet(sym.w)} x ${formatFeet(sym.h)}`;
     scheduleSave();
   });
   input.addEventListener("change", () => {
@@ -912,16 +1401,104 @@ function sizeField(id, name, label) {
   return wrap;
 }
 
+function buildFloorInspector(root, id) {
+  const floor = floorById(id);
+  const material = floor && floorMaterial(floor.material);
+  if (!floor || !material) return;
+  const name = document.createElement("p");
+  name.className = "inspector-name";
+  name.textContent = material.label;
+  const menu = document.createElement("div");
+  menu.className = "mark-menu";
+  menu.append(
+    floorChoice(id, "variant", "Kind", material.kinds),
+    floorChoice(id, "style", "Style", material.styles),
+  );
+  const sizeLabel = document.createElement("p");
+  sizeLabel.className = "group-note";
+  sizeLabel.textContent = "Size";
+  const readout = document.createElement("p");
+  readout.className = "size-readout";
+  readout.dataset.size = "1";
+  readout.textContent = `${roundQty(polygonArea(floor.points))} sf`;
+  menu.append(sizeLabel, readout, floorBrand(id, material));
+  const actions = document.createElement("div");
+  actions.className = "line-actions";
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.className = "text-btn";
+  remove.textContent = "Delete";
+  remove.addEventListener("click", deleteSelection);
+  actions.append(remove);
+  root.append(name, menu, actions);
+}
+
+function floorChoice(id, key, label, options) {
+  const wrap = document.createElement("label");
+  wrap.textContent = label;
+  const select = document.createElement("select");
+  select.dataset.field = key;
+  for (const option of options) {
+    const item = document.createElement("option");
+    item.value = option;
+    item.textContent = option;
+    select.append(item);
+  }
+  select.value = floorById(id)?.[key] || options[0];
+  select.addEventListener("change", () => {
+    const floor = floorById(id);
+    if (!floor) return;
+    remember();
+    floor[key] = select.value;
+    unlockFloor(floor);
+    syncDerivedQty();
+    saveNow();
+    syncAll();
+  });
+  wrap.append(select);
+  return wrap;
+}
+
+function floorBrand(id, material) {
+  const wrap = document.createElement("label");
+  wrap.textContent = "Brand";
+  const input = document.createElement("input");
+  input.type = "text";
+  input.dataset.field = "brand";
+  input.setAttribute("aria-label", "Brand");
+  input.value = floorById(id)?.brand || "";
+  const listId = `floor-brands-${id}`;
+  input.setAttribute("list", listId);
+  const list = document.createElement("datalist");
+  list.id = listId;
+  for (const brand of material.brands) {
+    const option = document.createElement("option");
+    option.value = brand;
+    list.append(option);
+  }
+  input.addEventListener("input", () => {
+    const floor = floorById(id);
+    if (!floor) return;
+    floor.brand = input.value;
+    unlockFloor(floor);
+    syncDerivedQty();
+    syncScope();
+    scheduleSave();
+  });
+  wrap.append(input, list);
+  return wrap;
+}
+
 function buildWallInspector(root, id) {
   const wall = wallById(id);
   if (!wall) return;
   const name = document.createElement("p");
   name.className = "inspector-name";
-  name.textContent = wall.kind === "rect" ? "Room outline" : "Wall";
+  name.textContent = wall.role === "interior" ? (wall.kind === "rect" ? "Interior walls" : "Interior wall") : "Exterior wall";
   const read = document.createElement("p");
   read.className = "group-note";
   read.dataset.readout = "length";
-  read.textContent = formatFeet(wallLength(wall));
+  read.textContent = formatFeet(billableWallLength(wall, doc.walls));
   const actions = document.createElement("div");
   actions.className = "line-actions";
   const remove = document.createElement("button");
@@ -1018,6 +1595,7 @@ function buildScopeRow(line) {
     if (!current) return;
     current.description = description.value;
     current.touched = true;
+    current.wordingLocked = true;
     scheduleSave();
     syncSummary();
   });
@@ -1075,6 +1653,7 @@ function buildScopeRow(line) {
     if (!current) return;
     current.notes = notes.value;
     current.touched = true;
+    current.wordingLocked = true;
     scheduleSave();
   });
 
@@ -1285,6 +1864,13 @@ function revealSelection() {
       x = photo.x;
       y = photo.y;
     }
+  } else if (sel.kind === "floor") {
+    const floor = floorById(sel.id);
+    if (floor?.points?.length) {
+      const center = polygonCentroid(floor.points);
+      x = center.x;
+      y = center.y;
+    }
   } else if (sel.kind === "wall") {
     const wall = wallById(sel.id);
     if (wall?.kind === "rect") {
@@ -1322,6 +1908,7 @@ function syncAll() {
   syncPhotos();
   syncSummary();
   draw();
+  if (ui.selection) document.getElementById("inspector")?.scrollIntoView({ block: "start" });
 }
 
 function setTool(tool) {
@@ -1361,6 +1948,7 @@ function cancelTransient() {
 function hasContent() {
   return Boolean(
     doc.walls.length ||
+      doc.floors.length ||
       doc.symbols.length ||
       doc.lines.length ||
       doc.photos.length ||
@@ -1380,6 +1968,7 @@ function clearPlan() {
     sheet: "floor",
     snap: true,
     walls: [],
+    floors: [],
     symbols: [],
     lines: [],
     photos: [],
@@ -1574,6 +2163,12 @@ function buildLibrary() {
           button.dataset.dragged = "";
           return;
         }
+        if (spec.type === "deck") {
+          ui.floorMaterial = "deck";
+          setTool("floor");
+          setStatus("Click the corners of the deck. Enter closes the outline.");
+          return;
+        }
         arm(spec.type);
       });
       grid.append(button);
@@ -1626,6 +2221,9 @@ function onKeyDown(event) {
     if (ui.draft?.kind === "poly") {
       event.preventDefault();
       finishWall();
+    } else if (ui.draft?.kind === "floor") {
+      event.preventDefault();
+      finishFloor();
     }
     return;
   }
@@ -1642,6 +2240,7 @@ function onKeyDown(event) {
   if (key === "v" || key === "1") setTool("select");
   else if (key === "w" || key === "2") setTool("wall");
   else if (key === "r" || key === "3") setTool("room");
+  else if (key === "d") setTool("floor");
   else if (key === "h" || key === "4") setTool("pan");
   else if (key === "f") fitView();
 }
@@ -1687,7 +2286,22 @@ function bind() {
   document.getElementById("fitBtn").addEventListener("click", fitView);
   document.getElementById("zoomOut").addEventListener("click", () => zoomBy(1 / 1.15));
   document.getElementById("zoomIn").addEventListener("click", () => zoomBy(1.15));
-  document.getElementById("bannerDone").addEventListener("click", finishWall);
+  document.getElementById("bannerDone").addEventListener("click", () => {
+    if (ui.draft?.kind === "floor") finishFloor();
+    else finishWall();
+  });
+  for (const button of document.querySelectorAll("[data-wall-role]")) {
+    button.addEventListener("click", () => {
+      ui.wallRole = button.dataset.wallRole;
+      setTool("wall");
+    });
+  }
+  for (const button of document.querySelectorAll("[data-floor]")) {
+    button.addEventListener("click", () => {
+      ui.floorMaterial = button.dataset.floor;
+      setTool("floor");
+    });
+  }
   document.getElementById("bannerCancel").addEventListener("click", cancelTransient);
   document.getElementById("projectName").addEventListener("input", (event) => {
     doc.projectName = event.target.value;
@@ -1793,6 +2407,10 @@ async function onDrop(event) {
     return;
   }
   const type = event.dataTransfer.getData("application/x-tsc-symbol") || event.dataTransfer.getData("text/plain");
+  if (type === "deck") {
+    addFloor(floorRect("deck", point));
+    return;
+  }
   if (SYMBOLS[type]) placeSymbol(type, point);
 }
 

@@ -29,11 +29,22 @@
   <aside class="rail rail-left">
     <div class="tool-block">
       <p class="group-label">Draw</p>
-      <div class="tool-row" role="toolbar" aria-label="Drawing tools">
+      <div class="tool-row tool-row-draw" role="toolbar" aria-label="Drawing tools">
         <button type="button" data-tool="select" aria-pressed="true">Select</button>
         <button type="button" data-tool="wall" aria-pressed="false">Wall</button>
         <button type="button" data-tool="room" aria-pressed="false">Room</button>
+        <button type="button" data-tool="floor" aria-pressed="false">Floor</button>
         <button type="button" data-tool="pan" aria-pressed="false">Pan</button>
+      </div>
+      <div class="tool-row tool-row-sub" role="group" aria-label="Wall role">
+        <button type="button" data-wall-role="exterior" aria-pressed="true">Exterior</button>
+        <button type="button" data-wall-role="interior" aria-pressed="false">Interior</button>
+      </div>
+      <div class="tool-row tool-row-sub" role="group" aria-label="Floor">
+        <button type="button" data-floor="deck" aria-pressed="true">Decking</button>
+        <button type="button" data-floor="hardwood" aria-pressed="false">Hardwood</button>
+        <button type="button" data-floor="tile" aria-pressed="false">Tile</button>
+        <button type="button" data-floor="stone" aria-pressed="false">Stone</button>
       </div>
       <div class="tool-row tool-row-sub">
         <button type="button" id="snapBtn" aria-pressed="true">Snap 6"</button>
@@ -42,11 +53,10 @@
         <button type="button" id="zoomIn" aria-label="Zoom in">+</button>
       </div>
     </div>
-    <div id="inspector"></div>
     <div id="library"></div>
     <details class="keys">
       <summary>Keys</summary>
-      <p>V select, W wall, R room, H pan. Enter finishes a wall. Esc backs out. Delete removes the selection. [ and ] rotate. Ctrl+Z undoes a plan change. F fits the sheet.</p>
+      <p>V select, W wall, R room, D floor, H pan. Enter finishes a wall or floor. Esc backs out. Delete removes the selection. Drag a corner, a side, or the round handle. [ and ] rotate. Ctrl+Z undoes a plan change. F fits the sheet.</p>
     </details>
   </aside>
 
@@ -60,6 +70,7 @@
   </div>
 
   <aside class="rail rail-right" aria-label="Scope of work">
+    <div id="inspector"></div>
     <div class="scope-head">
       <p class="eyebrow">Scope of work</p>
       <h2>What the quote covers</h2>
