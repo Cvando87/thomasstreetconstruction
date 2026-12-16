@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plan and estimate · Thomas Street Construction</title>
+<meta name="description" content="Draw a floor plan or exterior, build a scope of work, and export a quote for Thomas Street Construction.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect fill='%231B2A41' width='32' height='32'/%3E%3Cpath d='M6 22 L16 8 L26 22' fill='none' stroke='%23C7A977' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/estimator.css">
+</head>
+<body>
+<a class="skip" href="#plan">Skip to the plan</a>
+<header class="top">
+  <div class="brand">
+    <h1>Thomas Street Construction</h1>
+    <p>Plan and estimate · West Michigan</p>
+  </div>
+  <nav class="menu-bar" aria-label="Menus">
+    <div class="menu">
+      <button type="button" class="menu-label" aria-expanded="false">File</button>
+      <div class="menu-panel" hidden>
+        <button type="button" id="clearBtn">Clear plan</button>
+        <button type="button" id="exportBtn">Export PDF</button>
+      </div>
+    </div>
+    <div class="menu">
+      <button type="button" class="menu-label" aria-expanded="false">Estimate</button>
+      <div class="menu-panel" hidden>
+        <button type="button" data-show-tab="quote">Open quote</button>
+        <button type="button" id="grokBtn">Draft with Grok</button>
+      </div>
+    </div>
+    <div class="menu">
+      <button type="button" class="menu-label" aria-expanded="false">Photos</button>
+      <div class="menu-panel" hidden>
+        <button type="button" id="menuPlanPhoto">Photo on the plan</button>
+      </div>
+    </div>
+  </nav>
+</header>
+<div id="toolBar" class="tool-bar" role="toolbar" aria-label="Drawing tools"></div>
+
+<div class="workspace">
+  <aside class="rail rail-left" id="toolsSheet">
+    <div id="library"></div>
+    <details class="keys">
+      <summary>Keys</summary>
+      <p>V select, W exterior wall, R room, D decking, H pan. Enter finishes a wall or floor. Esc backs out. Delete removes the selection. Drag a corner, a side, or the round handle. [ and ] rotate. Ctrl+Z undoes a plan change. F fits the sheet.</p>
+    </details>
+  </aside>
+
+  <div class="stage" id="stage">
+    <canvas id="plan" aria-label="Plan canvas. Grid is one foot." tabindex="0"></canvas>
+    <div id="banner" class="banner">
+      <p id="bannerText"></p>
+      <button type="button" id="bannerDone" hidden>Finish wall</button>
+      <button type="button" id="bannerCancel">Cancel</button>
+    </div>
+  </div>
+
+  <aside class="rail rail-right" id="sideSheet" aria-label="Quote and edit">
+    <div class="side-tabs" role="tablist" aria-label="Quote and edit">
+      <button type="button" id="tabQuote" role="tab" aria-selected="true" aria-controls="panelQuote">Quote</button>
+      <button type="button" id="tabEdit" role="tab" aria-selected="false" aria-controls="panelEdit">Edit</button>
+    </div>
+    <div id="panelEdit" role="tabpanel" aria-labelledby="tabEdit" hidden>
+      <div id="inspector"></div>
+    </div>
+    <div id="panelQuote" role="tabpanel" aria-labelledby="tabQuote">
+    <div class="scope-head">
+      <p class="eyebrow">Scope of work</p>
+      <h2>What the quote covers</h2>
+      <label class="field">Project
+        <input id="projectName" name="projectName" autocomplete="off" placeholder="Kitchen and deck">
+      </label>
+      <label class="field">Client
+        <input id="clientName" name="clientName" autocomplete="off" placeholder="Client name">
+      </label>
+      <div class="field-row">
+        <label class="field">Trade
+          <select id="jobType" aria-label="Job trade"></select>
+        </label>
+        <label class="field">Sheet
+          <select id="sheet" aria-label="Sheet">
+            <option value="floor">Floor plan</option>
+            <option value="exterior">Exterior</option>
+          </select>
+        </label>
+      </div>
+      <p class="group-note">A whole-home remodel can include any mark. New walls use the trade selected here. Cabinets, windows, decking, entries, and garage doors keep their own.</p>
+      <p id="planSummary" class="summary"></p>
+    </div>
+    <div id="scopeList"></div>
+    <p id="scopeEmpty" class="empty">Draw a wall or place a mark. Each one lands here as a line you can edit.</p>
+    <button type="button" id="addLine" class="text-btn add-line">Add a line</button>
+    <p id="totals" class="totals"></p>
+    <div class="photo-head">
+      <p class="eyebrow">Photos</p>
+      <button type="button" id="addPlanPhoto" class="text-btn">Photo on the plan</button>
+    </div>
+    <p class="group-note">A plan photo drops a numbered mark. A line photo stays with that line. Files stay in this browser.</p>
+    <div id="photoTray"></div>
+    <p id="photoEmpty" class="empty">No photos yet.</p>
+    </div>
+  </aside>
+</div>
+<footer class="status-bar">
+  <p id="selectionLabel">Nothing selected</p>
+  <p id="hint">Drag a mark to move it.</p>
+  <p id="status" aria-live="polite"></p>
+  <p id="cursorLabel"></p>
+  <p id="zoomLabel"></p>
+</footer>
+<nav class="sheet-nav" aria-label="Phone and tablet">
+  <button type="button" data-sheet="plan" aria-pressed="true">Plan</button>
+  <button type="button" data-sheet="tools">Tools</button>
+  <button type="button" data-sheet="quote">Quote</button>
+  <button type="button" data-sheet="edit">Edit</button>
+</nav>
+
+<input id="planPhotoInput" type="file" accept="image/*" hidden>
+<input id="linePhotoInput" type="file" accept="image/*" hidden>
+
+<dialog id="clearDialog">
+  <form method="dialog">
+    <p class="eyebrow">Clear plan</p>
+    <h2>Clear this plan?</h2>
+    <p>The drawing, scope, and photos stored in this browser will be removed. You can undo that once.</p>
+    <div class="dialog-actions">
+      <button value="cancel" class="btn btn-ghost">Keep working</button>
+      <button value="clear" class="btn btn-navy">Clear plan</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="grokDialog">
+  <form method="dialog">
+    <p class="eyebrow">Draft with Grok</p>
+    <h2>Quote context</h2>
+    <p>This is the JSON a future assistant call would send. Nothing leaves this browser. Photo files stay here; the request carries captions only.</p>
+    <h3>Request</h3>
+    <pre id="grokRequest"></pre>
+    <h3>Returned draft</h3>
+    <p class="group-note">Placeholder. A connected assistant would fill the summary, each line’s description and notes, and a closing. No request was sent.</p>
+    <pre id="grokDraft"></pre>
+    <div class="dialog-actions">
+      <button value="close" class="btn btn-navy">Close</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="vendor/jspdf.umd.min.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
