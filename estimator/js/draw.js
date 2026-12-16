@@ -11,8 +11,10 @@ import {
 } from "./geometry.js";
 
 const NAVY = "#1B2A41";
+const INK = "#1A1A1A";
 const BRASS = "#AD8B55";
-const PAPER = "#F6F3EE";
+const PAPER = "#FFFFFF";
+const SELECT = "#1D4E89";
 const ELECTRICAL = "#24516E";
 const PLUMBING = "#1F5C57";
 
@@ -35,7 +37,7 @@ function drawLabel(ctx, zoom, text, x, y, color = NAVY) {
   ctx.textBaseline = "middle";
   ctx.setLineDash([]);
   ctx.lineWidth = 4 / zoom;
-  ctx.strokeStyle = "rgba(246, 243, 238, 0.94)";
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.94)";
   ctx.lineJoin = "round";
   ctx.strokeText(text, x, y);
   ctx.fillStyle = color;
@@ -53,6 +55,87 @@ function drawSegmentLabel(ctx, zoom, a, b) {
   drawLabel(ctx, zoom, formatFeet(length), mx + nx * 1.05, my + ny * 1.05);
 }
 
+function floorFill(floor) {
+  if (floor.material === "deck") return "#F4F1EC";
+  if (floor.material === "tile") return "#F7F5F2";
+  if (floor.material === "stone") return "#E7E4DE";
+  return "#F3E6D4";
+}
+
+function pointBounds(points) {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const point of points) {
+    minX = Math.min(minX, point.x);
+    minY = Math.min(minY, point.y);
+    maxX = Math.max(maxX, point.x);
+    maxY = Math.max(maxY, point.y);
+  }
+  return { minX, minY, maxX, maxY };
+}
+
+function drawStraightBoards(ctx, points) {
+  ctx.beginPath();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 0.045;
+  const a = points[0];
+  const b = points[1];
+  const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+  const nx = -(b.y - a.y) / len;
+  const ny = (b.x - a.x) / len;
+  let min = Infinity;
+  let max = -Infinity;
+  for (const point of points) {
+    const t = point.x * nx + point.y * ny;
+    min = Math.min(min, t);
+    max = Math.max(max, t);
+  }
+  for (let t = min + 0.5; t < max; t += 0.5) {
+    ctx.moveTo(nx * t - ny * 80, ny * t + nx * 80);
+    ctx.lineTo(nx * t + ny * 80, ny * t - nx * 80);
+  }
+  ctx.stroke();
+}
+
+/** Short boards turned to meet at 45 degrees, clipped to the floor outline. */
+function drawHerringbone(ctx, points) {
+  const box = pointBounds(points);
+  const length = 1.7;
+  const width = 0.42;
+  const step = (length + width) / Math.SQRT2;
+  const rowStep = width * Math.SQRT2;
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 0.035;
+  ctx.fillStyle = "rgba(27, 42, 65, 0.05)";
+  let row = 0;
+  for (let y = box.minY - step; y <= box.maxY + step; y += rowStep) {
+    const angle = row % 2 === 0 ? Math.PI / 4 : -Math.PI / 4;
+    const shift = row % 2 === 0 ? 0 : step / 2;
+    for (let x = box.minX - step + shift; x <= box.maxX + step; x += step) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.beginPath();
+      ctx.rect(-length / 2, -width / 2, length, width);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+    row += 1;
+  }
+}
+
+function drawFloorPattern(ctx, floor, points) {
+  const style = String(floor.style || "").toLowerCase();
+  if (floor.material === "hardwood" && style === "herringbone") {
+    drawHerringbone(ctx, points);
+    return;
+  }
+  if (floor.material === "deck" || floor.material === "hardwood") drawStraightBoards(ctx, points);
+}
+
 function drawFloor(ctx, floor, zoom, selected) {
   const points = floor.points || [];
   if (points.length < 3) return;
@@ -61,38 +144,17 @@ function drawFloor(ctx, floor, zoom, selected) {
   ctx.moveTo(points[0].x, points[0].y);
   for (let i = 1; i < points.length; i += 1) ctx.lineTo(points[i].x, points[i].y);
   ctx.closePath();
-  ctx.fillStyle = floor.material === "deck" ? "#F3EFE8" : "rgba(173, 139, 85, 0.14)";
+  ctx.fillStyle = floorFill(floor);
   ctx.fill();
-  if (floor.material === "deck" || floor.material === "hardwood") {
-    ctx.save();
-    ctx.clip();
-    ctx.beginPath();
-    ctx.strokeStyle = NAVY;
-    ctx.lineWidth = 0.06;
-    const a = points[0];
-    const b = points[1];
-    const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-    const nx = -(b.y - a.y) / len;
-    const ny = (b.x - a.x) / len;
-    let min = Infinity;
-    let max = -Infinity;
-    for (const point of points) {
-      const t = point.x * nx + point.y * ny;
-      min = Math.min(min, t);
-      max = Math.max(max, t);
-    }
-    for (let t = min + 0.5; t < max; t += 0.5) {
-      ctx.moveTo(nx * t - ny * 80, ny * t + nx * 80);
-      ctx.lineTo(nx * t + ny * 80, ny * t - nx * 80);
-    }
-    ctx.stroke();
-    ctx.restore();
-  }
+  ctx.save();
+  ctx.clip();
+  drawFloorPattern(ctx, floor, points);
+  ctx.restore();
   ctx.beginPath();
   ctx.moveTo(points[0].x, points[0].y);
   for (let i = 1; i < points.length; i += 1) ctx.lineTo(points[i].x, points[i].y);
   ctx.closePath();
-  ctx.strokeStyle = selected ? BRASS : NAVY;
+  ctx.strokeStyle = selected ? SELECT : INK;
   ctx.lineWidth = selected ? 0.16 : 0.1;
   ctx.stroke();
   const center = floorRotateHandle(points).center;
@@ -119,7 +181,7 @@ function drawFloor(ctx, floor, zoom, selected) {
     ctx.beginPath();
     ctx.moveTo(rotate.center.x, rotate.center.y);
     ctx.lineTo(rotate.x, rotate.y);
-    ctx.strokeStyle = BRASS;
+    ctx.strokeStyle = SELECT;
     ctx.lineWidth = 1.25 / zoom;
     ctx.stroke();
     ctx.beginPath();
@@ -147,12 +209,17 @@ function drawWall(ctx, wall, zoom, selected) {
   ctx.lineJoin = "miter";
   ctx.lineCap = "square";
   ctx.miterLimit = 2;
-  ctx.strokeStyle = NAVY;
-  ctx.lineWidth = wall.role === "interior" ? 0.22 : 0.46;
+  const closed = wall.kind === "rect" || wall.closed;
+  if (closed) {
+    ctx.fillStyle = wall.role === "interior" ? "#EEF1F4" : "#D5DAE1";
+    ctx.fill();
+  }
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = wall.role === "interior" ? 0.14 : 0.34;
   ctx.stroke();
   if (selected) {
-    ctx.strokeStyle = BRASS;
-    ctx.lineWidth = 0.09;
+    ctx.strokeStyle = SELECT;
+    ctx.lineWidth = 0.08;
     ctx.stroke();
   }
   if (wall.kind === "rect") {
@@ -483,7 +550,7 @@ function drawGrid(ctx, width, height, view) {
 
   ctx.lineWidth = 1 / view.zoom;
   ctx.beginPath();
-  ctx.strokeStyle = "#E4DDD3";
+  ctx.strokeStyle = "#E6E8EC";
   for (let i = i0; i <= i1; i += 1) {
     if (majorLine(i)) continue;
     const x = i * step;
@@ -499,7 +566,7 @@ function drawGrid(ctx, width, height, view) {
   ctx.stroke();
 
   ctx.beginPath();
-  ctx.strokeStyle = "#CBBFAE";
+  ctx.strokeStyle = "#C5CAD3";
   for (let i = i0; i <= i1; i += 1) {
     if (!majorLine(i)) continue;
     const x = i * step;

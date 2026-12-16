@@ -429,6 +429,51 @@ export function floorMaterial(id) {
   return FLOOR_MATERIALS.find((item) => item.id === id) || FLOOR_MATERIALS[0];
 }
 
+/**
+ * Toolbar families. Add an item, or a family, here when a new tool type is ready.
+ * Doors, windows, and cabinets still live in the library until they get a family of their own.
+ */
+export function planToolFamilies() {
+  return [
+    {
+      id: "select",
+      label: "Select",
+      items: [{ id: "select", label: "Select objects", tool: "select", hotkey: "V" }],
+    },
+    {
+      id: "walls",
+      label: "Walls",
+      items: [
+        { id: "exterior", label: "Exterior wall", tool: "wall", wallRole: "exterior", hotkey: "W" },
+        { id: "interior", label: "Interior wall", tool: "wall", wallRole: "interior" },
+        { id: "room", label: "Room", tool: "room", hotkey: "R" },
+      ],
+    },
+    {
+      id: "flooring",
+      label: "Flooring",
+      items: FLOOR_MATERIALS.map((material) => ({
+        id: material.id,
+        label: material.label,
+        tool: "floor",
+        floor: material.id,
+        hotkey: material.id === "deck" ? "D" : "",
+      })),
+    },
+    {
+      id: "view",
+      label: "View",
+      items: [
+        { id: "pan", label: "Pan", tool: "pan", hotkey: "H" },
+        { id: "fit", label: "Fit the sheet", action: "fit", hotkey: "F" },
+        { id: "zoom-in", label: "Zoom in", action: "zoom-in" },
+        { id: "zoom-out", label: "Zoom out", action: "zoom-out" },
+        { id: "snap", label: "Snap 6 inches", action: "snap" },
+      ],
+    },
+  ];
+}
+
 export function floorDefaults(id) {
   const material = floorMaterial(id);
   return { style: material.style, variant: material.kind, brand: material.brand };

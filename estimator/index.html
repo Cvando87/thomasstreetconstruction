@@ -18,45 +18,37 @@
     <h1>Thomas Street Construction</h1>
     <p>Plan and estimate · West Michigan</p>
   </div>
-  <div class="top-actions">
-    <button type="button" id="clearBtn" class="btn btn-ghost">Clear plan</button>
-    <button type="button" id="grokBtn" class="btn btn-ghost">Draft with Grok</button>
-    <button type="button" id="exportBtn" class="btn btn-navy">Export PDF</button>
-  </div>
-</header>
-
-<div class="workspace">
-  <aside class="rail rail-left">
-    <div class="tool-block">
-      <p class="group-label">Draw</p>
-      <div class="tool-row tool-row-draw" role="toolbar" aria-label="Drawing tools">
-        <button type="button" data-tool="select" aria-pressed="true">Select</button>
-        <button type="button" data-tool="wall" aria-pressed="false">Wall</button>
-        <button type="button" data-tool="room" aria-pressed="false">Room</button>
-        <button type="button" data-tool="floor" aria-pressed="false">Floor</button>
-        <button type="button" data-tool="pan" aria-pressed="false">Pan</button>
-      </div>
-      <div class="tool-row tool-row-sub" role="group" aria-label="Wall role">
-        <button type="button" data-wall-role="exterior" aria-pressed="true">Exterior</button>
-        <button type="button" data-wall-role="interior" aria-pressed="false">Interior</button>
-      </div>
-      <div class="tool-row tool-row-sub" role="group" aria-label="Floor">
-        <button type="button" data-floor="deck" aria-pressed="true">Decking</button>
-        <button type="button" data-floor="hardwood" aria-pressed="false">Hardwood</button>
-        <button type="button" data-floor="tile" aria-pressed="false">Tile</button>
-        <button type="button" data-floor="stone" aria-pressed="false">Stone</button>
-      </div>
-      <div class="tool-row tool-row-sub">
-        <button type="button" id="snapBtn" aria-pressed="true">Snap 6"</button>
-        <button type="button" id="fitBtn">Fit</button>
-        <button type="button" id="zoomOut" aria-label="Zoom out">−</button>
-        <button type="button" id="zoomIn" aria-label="Zoom in">+</button>
+  <nav class="menu-bar" aria-label="Menus">
+    <div class="menu">
+      <button type="button" class="menu-label" aria-expanded="false">File</button>
+      <div class="menu-panel" hidden>
+        <button type="button" id="clearBtn">Clear plan</button>
+        <button type="button" id="exportBtn">Export PDF</button>
       </div>
     </div>
+    <div class="menu">
+      <button type="button" class="menu-label" aria-expanded="false">Estimate</button>
+      <div class="menu-panel" hidden>
+        <button type="button" data-show-tab="quote">Open quote</button>
+        <button type="button" id="grokBtn">Draft with Grok</button>
+      </div>
+    </div>
+    <div class="menu">
+      <button type="button" class="menu-label" aria-expanded="false">Photos</button>
+      <div class="menu-panel" hidden>
+        <button type="button" id="menuPlanPhoto">Photo on the plan</button>
+      </div>
+    </div>
+  </nav>
+</header>
+<div id="toolBar" class="tool-bar" role="toolbar" aria-label="Drawing tools"></div>
+
+<div class="workspace">
+  <aside class="rail rail-left" id="toolsSheet">
     <div id="library"></div>
     <details class="keys">
       <summary>Keys</summary>
-      <p>V select, W wall, R room, D floor, H pan. Enter finishes a wall or floor. Esc backs out. Delete removes the selection. Drag a corner, a side, or the round handle. [ and ] rotate. Ctrl+Z undoes a plan change. F fits the sheet.</p>
+      <p>V select, W exterior wall, R room, D decking, H pan. Enter finishes a wall or floor. Esc backs out. Delete removes the selection. Drag a corner, a side, or the round handle. [ and ] rotate. Ctrl+Z undoes a plan change. F fits the sheet.</p>
     </details>
   </aside>
 
@@ -69,8 +61,15 @@
     </div>
   </div>
 
-  <aside class="rail rail-right" aria-label="Scope of work">
-    <div id="inspector"></div>
+  <aside class="rail rail-right" id="sideSheet" aria-label="Quote and edit">
+    <div class="side-tabs" role="tablist" aria-label="Quote and edit">
+      <button type="button" id="tabQuote" role="tab" aria-selected="true" aria-controls="panelQuote">Quote</button>
+      <button type="button" id="tabEdit" role="tab" aria-selected="false" aria-controls="panelEdit">Edit</button>
+    </div>
+    <div id="panelEdit" role="tabpanel" aria-labelledby="tabEdit" hidden>
+      <div id="inspector"></div>
+    </div>
+    <div id="panelQuote" role="tabpanel" aria-labelledby="tabQuote">
     <div class="scope-head">
       <p class="eyebrow">Scope of work</p>
       <h2>What the quote covers</h2>
@@ -105,14 +104,22 @@
     <p class="group-note">A plan photo drops a numbered mark. A line photo stays with that line. Files stay in this browser.</p>
     <div id="photoTray"></div>
     <p id="photoEmpty" class="empty">No photos yet.</p>
+    </div>
   </aside>
 </div>
-
 <footer class="status-bar">
+  <p id="selectionLabel">Nothing selected</p>
   <p id="hint">Drag a mark to move it.</p>
   <p id="status" aria-live="polite"></p>
+  <p id="cursorLabel"></p>
   <p id="zoomLabel"></p>
 </footer>
+<nav class="sheet-nav" aria-label="Phone and tablet">
+  <button type="button" data-sheet="plan" aria-pressed="true">Plan</button>
+  <button type="button" data-sheet="tools">Tools</button>
+  <button type="button" data-sheet="quote">Quote</button>
+  <button type="button" data-sheet="edit">Edit</button>
+</nav>
 
 <input id="planPhotoInput" type="file" accept="image/*" hidden>
 <input id="linePhotoInput" type="file" accept="image/*" hidden>

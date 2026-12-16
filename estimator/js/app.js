@@ -6,6 +6,7 @@ import {
   floorDefaults,
   floorMaterial,
   floorTemplate,
+  planToolFamilies,
   kindDepth,
   markDefaults,
   symbolTemplate,
@@ -63,6 +64,9 @@ const ui = {
   snapLabel: "",
   wallRole: "exterior",
   floorMaterial: "deck",
+  sideTab: "quote",
+  openFamily: null,
+  openMenu: null,
 };
 const past = [];
 const scopeRows = new Map();
@@ -922,6 +926,8 @@ function onPointerDown(event) {
 function onPointerMove(event) {
   const world = eventToWorld(event);
   ui.cursor = world;
+  const cursor = document.getElementById("cursorLabel");
+  if (cursor) cursor.textContent = `${formatFeet(world.x)}, ${formatFeet(world.y)}`;
   if (ui.pan && ui.pan.pointerId === event.pointerId) {
     doc.view.panX = ui.pan.panX + (event.clientX - ui.pan.x);
     doc.view.panY = ui.pan.panY + (event.clientY - ui.pan.y);
@@ -1092,16 +1098,56 @@ function hintText() {
     return ui.draft ? `Click the next corner of the ${label}. Enter closes it.` : `Click to start a ${label} outline.`;
   }
   if (ui.tool === "pan") return "Drag the sheet. The wheel zooms.";
+  if (ui.selection?.kind === "floor") return "Drag a corner or a side to change the area. The circle turns it.";
+  if (ui.selection?.kind === "symbol") return "Drag a corner, a side, or the circle. Drag the middle to move it.";
   return "Drag a mark onto a wall or another mark. It snaps and turns to match.";
+}
+
+function selectionName() {
+  const sel = ui.selection;
+  if (!sel) return "Nothing selected";
+  if (sel.kind === "floor") return floorMaterial(floorById(sel.id)?.material).label;
+  if (sel.kind === "symbol") return SYMBOLS[symbolById(sel.id)?.type]?.label || "Mark";
+  if (sel.kind === "wall") return wallById(sel.id)?.role === "interior" ? "Interior wall" : "Exterior wall";
+  if (sel.kind === "photo") return "Photo";
+  return "Selected";
 }
 
 function syncMeta() {
   const zoom = Math.round(doc.view.zoom);
   document.getElementById("zoomLabel").textContent = doc.snap ? `${zoom} px/ft · snap 6"` : `${zoom} px/ft · snap off`;
   document.getElementById("hint").textContent = hintText();
-  const snapBtn = document.getElementById("snapBtn");
-  snapBtn.setAttribute("aria-pressed", doc.snap ? "true" : "false");
-  snapBtn.textContent = doc.snap ? "Snap 6\"" : "Snap off";
+  const cursor = document.getElementById("cursorLabel");
+  if (cursor) {
+    cursor.textContent = ui.cursor ? `${formatFeet(ui.cursor.x)}, ${formatFeet(ui.cursor.y)}` : "";
+  }
+  const selected = document.getElementById("selectionLabel");
+  if (selected) selected.textContent = selectionName();
+}
+
+function showSideTab(tab) {
+  ui.sideTab = tab === "edit" ? "edit" : "quote";
+  if (window.matchMedia("(max-width: 1100px)").matches) document.body.dataset.sheet = ui.sideTab;
+  syncTabs();
+}
+
+function syncTabs() {
+  const edit = ui.sideTab === "edit";
+  const quoteTab = document.getElementById("tabQuote");
+  const editTab = document.getElementById("tabEdit");
+  const quotePanel = document.getElementById("panelQuote");
+  const editPanel = document.getElementById("panelEdit");
+  if (!quoteTab || !editTab || !quotePanel || !editPanel) return;
+  quoteTab.setAttribute("aria-selected", edit ? "false" : "true");
+  editTab.setAttribute("aria-selected", edit ? "true" : "false");
+  quotePanel.hidden = edit;
+  editPanel.hidden = !edit;
+  const sheet = document.body.dataset.sheet || "plan";
+  for (const button of document.querySelectorAll(".sheet-nav [data-sheet]")) {
+    const on = button.dataset.sheet === sheet;
+    button.classList.toggle("is-on", on);
+    button.setAttribute("aria-pressed", on ? "true" : "false");
+  }
 }
 
 function syncCursor() {
@@ -1112,27 +1158,111 @@ function syncCursor() {
   else canvas.style.cursor = "default";
 }
 
+function toolItemOn(item) {
+  if (item.action === "snap") return doc.snap;
+  if (item.action) return false;
+  if (ui.armed) return false;
+  if (item.tool === "wall") return ui.tool === "wall" && ui.wallRole === item.wallRole;
+  if (item.tool === "floor") return ui.tool === "floor" && ui.floorMaterial === item.floor;
+  return ui.tool === item.tool;
+}
+
+function applyToolItem(item) {
+  ui.openFamily = null;
+  ui.openMenu = null;
+  if (item.wallRole) ui.wallRole = item.wallRole;
+  if (item.floor) ui.floorMaterial = item.floor;
+  if (item.action === "fit") fitView();
+  else if (item.action === "zoom-in") zoomBy(1.15);
+  else if (item.action === "zoom-out") zoomBy(1 / 1.15);
+  else if (item.action === "snap") {
+    doc.snap = !doc.snap;
+    scheduleSave();
+    syncMeta();
+  } else if (item.tool === "floor") {
+    setTool("floor");
+    const label = floorMaterial(ui.floorMaterial).label.toLowerCase();
+    setStatus(`Click the corners of the ${label}. Enter closes the outline.`);
+  } else if (item.tool) setTool(item.tool);
+  syncTools();
+}
+
+function buildToolbar() {
+  const bar = document.getElementById("toolBar");
+  bar.replaceChildren();
+  for (const family of planToolFamilies()) {
+    const wrap = document.createElement("div");
+    wrap.className = "tool-family";
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "tool-family-btn";
+    button.dataset.family = family.id;
+    button.textContent = family.label;
+    button.setAttribute("aria-haspopup", "menu");
+    button.setAttribute("aria-expanded", "false");
+    const menu = document.createElement("div");
+    menu.className = "tool-flyout";
+    menu.hidden = true;
+    menu.setAttribute("role", "menu");
+    for (const item of family.items) {
+      const choice = document.createElement("button");
+      choice.type = "button";
+      choice.className = "tool-flyout-item";
+      choice.dataset.family = family.id;
+      choice.dataset.item = item.id;
+      if (item.tool) choice.dataset.tool = item.tool;
+      if (item.wallRole) choice.dataset.wallRole = item.wallRole;
+      if (item.floor) choice.dataset.floor = item.floor;
+      if (item.action) choice.dataset.action = item.action;
+      choice.textContent = item.hotkey ? `${item.label}  ${item.hotkey}` : item.label;
+      choice.addEventListener("click", (event) => {
+        event.stopPropagation();
+        applyToolItem(item);
+      });
+      menu.append(choice);
+    }
+    button.addEventListener("click", (event) => {
+      event.stopPropagation();
+      ui.openMenu = null;
+      ui.openFamily = ui.openFamily === family.id ? null : family.id;
+      syncTools();
+    });
+    wrap.append(button, menu);
+    bar.append(wrap);
+  }
+}
+
 function syncTools() {
-  for (const button of document.querySelectorAll("[data-tool]")) {
-    const on = button.dataset.tool === ui.tool && !ui.armed;
-    button.classList.toggle("is-on", on);
-    button.setAttribute("aria-pressed", on ? "true" : "false");
+  for (const family of planToolFamilies()) {
+    const button = document.querySelector(`.tool-family-btn[data-family="${family.id}"]`);
+    const menu = button?.parentElement?.querySelector(".tool-flyout");
+    if (!button || !menu) continue;
+    const open = ui.openFamily === family.id;
+    const active = family.items.some(toolItemOn);
+    button.classList.toggle("is-on", active);
+    button.setAttribute("aria-expanded", open ? "true" : "false");
+    menu.hidden = !open;
+    for (const item of family.items) {
+      const choice = menu.querySelector(`[data-item="${item.id}"]`);
+      if (!choice) continue;
+      const on = toolItemOn(item);
+      choice.classList.toggle("is-on", on);
+      choice.setAttribute("aria-pressed", on ? "true" : "false");
+    }
   }
   for (const button of document.querySelectorAll(".symbol-btn")) {
-    const on = button.dataset.type === ui.armed;
+    const on = button.dataset.type ? button.dataset.type === ui.armed : button.dataset.floor === ui.floorMaterial && ui.tool === "floor";
     button.classList.toggle("is-armed", on);
     button.setAttribute("aria-pressed", on ? "true" : "false");
   }
-  for (const button of document.querySelectorAll("[data-wall-role]")) {
-    const on = button.dataset.wallRole === ui.wallRole;
-    button.classList.toggle("is-on", on);
-    button.setAttribute("aria-pressed", on ? "true" : "false");
+  for (const panel of document.querySelectorAll(".menu-panel")) {
+    const menu = panel.parentElement;
+    const label = menu.querySelector(".menu-label");
+    const open = ui.openMenu === label?.textContent;
+    panel.hidden = !open;
+    if (label) label.setAttribute("aria-expanded", open ? "true" : "false");
   }
-  for (const button of document.querySelectorAll("[data-floor]")) {
-    const on = button.dataset.floor === ui.floorMaterial;
-    button.classList.toggle("is-on", on);
-    button.setAttribute("aria-pressed", on ? "true" : "false");
-  }
+  syncTabs();
 }
 
 function syncBanner() {
@@ -1178,6 +1308,11 @@ function syncInspector() {
   const root = document.getElementById("inspector");
   const sel = ui.selection;
   const key = sel ? `${sel.kind}:${sel.id}` : "";
+  if (root.dataset.key !== key && sel && (sel.kind === "floor" || sel.kind === "symbol")) {
+    ui.sideTab = "edit";
+    if (window.matchMedia("(max-width: 1100px)").matches) document.body.dataset.sheet = "edit";
+    syncTabs();
+  }
   if (root.dataset.key === key) {
     patchInspector(root);
     return;
@@ -2120,6 +2255,35 @@ async function onLinePhoto(event) {
 
 function buildLibrary() {
   const root = document.getElementById("library");
+  const productHead = document.createElement("p");
+  productHead.className = "group-label";
+  productHead.textContent = "Products";
+  const productNote = document.createElement("p");
+  productNote.className = "group-note";
+  productNote.textContent = "Flooring is a product. Choose one, then click the outline on the plan.";
+  const productGrid = document.createElement("div");
+  productGrid.className = "symbol-grid";
+  for (const material of planToolFamilies().find((family) => family.id === "flooring").items) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "symbol-btn product-btn";
+    button.dataset.floor = material.floor;
+    button.draggable = true;
+    button.setAttribute("aria-pressed", "false");
+    const name = document.createElement("span");
+    name.textContent = material.label;
+    button.append(name);
+    button.addEventListener("dragstart", (event) => {
+      event.dataTransfer.setData("application/x-tsc-symbol", material.floor);
+      event.dataTransfer.setData("text/plain", material.floor);
+      event.dataTransfer.effectAllowed = "copy";
+    });
+    button.addEventListener("click", () => {
+      applyToolItem({ tool: "floor", floor: material.floor });
+    });
+    productGrid.append(button);
+  }
+  root.append(productHead, productNote, productGrid);
   const groups = [
     ["trade", "Trade components", "Drag onto the plan, or select one and click the sheet."],
     ["electrical", "Electrical", "Coordination marks, kept apart from the shop trades."],
@@ -2134,7 +2298,7 @@ function buildLibrary() {
     copy.textContent = note;
     const grid = document.createElement("div");
     grid.className = "symbol-grid";
-    for (const spec of SYMBOL_LIST.filter((item) => item.group === group)) {
+    for (const spec of SYMBOL_LIST.filter((item) => item.group === group && item.type !== "deck")) {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "symbol-btn";
@@ -2164,9 +2328,7 @@ function buildLibrary() {
           return;
         }
         if (spec.type === "deck") {
-          ui.floorMaterial = "deck";
-          setTool("floor");
-          setStatus("Click the corners of the deck. Enter closes the outline.");
+          applyToolItem({ tool: "floor", floor: "deck" });
           return;
         }
         arm(spec.type);
@@ -2275,33 +2437,39 @@ function openGrok() {
 }
 
 function bind() {
-  for (const button of document.querySelectorAll("[data-tool]")) {
-    button.addEventListener("click", () => setTool(button.dataset.tool));
+  buildToolbar();
+  document.body.dataset.sheet = "plan";
+  for (const label of document.querySelectorAll(".menu-label")) {
+    label.addEventListener("click", (event) => {
+      event.stopPropagation();
+      ui.openFamily = null;
+      ui.openMenu = ui.openMenu === label.textContent ? null : label.textContent;
+      syncTools();
+    });
   }
-  document.getElementById("snapBtn").addEventListener("click", () => {
-    doc.snap = !doc.snap;
-    scheduleSave();
-    syncMeta();
+  document.addEventListener("click", () => {
+    if (!ui.openFamily && !ui.openMenu) return;
+    ui.openFamily = null;
+    ui.openMenu = null;
+    syncTools();
   });
-  document.getElementById("fitBtn").addEventListener("click", fitView);
-  document.getElementById("zoomOut").addEventListener("click", () => zoomBy(1 / 1.15));
-  document.getElementById("zoomIn").addEventListener("click", () => zoomBy(1.15));
+  document.getElementById("tabQuote").addEventListener("click", () => showSideTab("quote"));
+  document.getElementById("tabEdit").addEventListener("click", () => showSideTab("edit"));
+  for (const button of document.querySelectorAll(".sheet-nav [data-sheet]")) {
+    button.addEventListener("click", () => {
+      document.body.dataset.sheet = button.dataset.sheet;
+      if (button.dataset.sheet === "quote" || button.dataset.sheet === "edit") ui.sideTab = button.dataset.sheet;
+      syncTabs();
+    });
+  }
+  document.querySelector("[data-show-tab='quote']")?.addEventListener("click", () => showSideTab("quote"));
+  document.getElementById("menuPlanPhoto").addEventListener("click", () => {
+    document.getElementById("addPlanPhoto").click();
+  });
   document.getElementById("bannerDone").addEventListener("click", () => {
     if (ui.draft?.kind === "floor") finishFloor();
     else finishWall();
   });
-  for (const button of document.querySelectorAll("[data-wall-role]")) {
-    button.addEventListener("click", () => {
-      ui.wallRole = button.dataset.wallRole;
-      setTool("wall");
-    });
-  }
-  for (const button of document.querySelectorAll("[data-floor]")) {
-    button.addEventListener("click", () => {
-      ui.floorMaterial = button.dataset.floor;
-      setTool("floor");
-    });
-  }
   document.getElementById("bannerCancel").addEventListener("click", cancelTransient);
   document.getElementById("projectName").addEventListener("input", (event) => {
     doc.projectName = event.target.value;
@@ -2407,8 +2575,8 @@ async function onDrop(event) {
     return;
   }
   const type = event.dataTransfer.getData("application/x-tsc-symbol") || event.dataTransfer.getData("text/plain");
-  if (type === "deck") {
-    addFloor(floorRect("deck", point));
+  if (planToolFamilies().some((family) => family.id === "flooring" && family.items.some((item) => item.floor === type))) {
+    addFloor(floorRect(type, point));
     return;
   }
   if (SYMBOLS[type]) placeSymbol(type, point);
