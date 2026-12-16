@@ -5,8 +5,8 @@
  * endpoint and use the JSON that comes back as refined scope language.
  * This module does not call the network and does not use an API key.
  * Photo bytes stay in the browser; the payload carries captions and
- * plan positions only. Mark lines also include style, kind, brand, and
- * size from the mark menu.
+ * plan positions only. Mark lines also include style, variant, brand, and
+ * size from the mark menu. Variant is the mark's kind, such as Base or Casement.
  *
  * Expected response:
  * {
@@ -122,7 +122,7 @@ export function buildQuoteContext(doc) {
     price: line.price || "",
     notes: line.notes || "",
     style: line.style || "",
-    kind: line.variant || "",
+    variant: line.variant || "",
     brand: line.brand || "",
     size:
       line.sourceKind === "symbol" && line.sourceId
