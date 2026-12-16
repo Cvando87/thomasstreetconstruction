@@ -581,8 +581,7 @@ export function toolPanels() {
 }
 
 /**
- * Toolbar families. Add an item, or a family, here when a new tool type is ready.
- * Doors, windows, and cabinets still live in the library until they get a family of their own.
+ * One toolbar. Add an item, or a family, here when a new tool type is ready.
  * Icon tools with option panels live in toolPanels().
  */
 export function planToolFamilies() {
@@ -613,6 +612,16 @@ export function planToolFamilies() {
       })),
     },
     {
+      id: "components",
+      label: "Components",
+      items: ["cabinet", "window", "door", "garage", "entry"].map((type) => ({
+        id: type,
+        label: SYMBOLS[type].label,
+        tool: "symbol",
+        symbol: type,
+      })),
+    },
+    {
       id: "view",
       label: "View",
       items: [
@@ -622,6 +631,11 @@ export function planToolFamilies() {
         { id: "zoom-out", label: "Zoom out", action: "zoom-out" },
         { id: "snap", label: "Snap 6 inches", action: "snap" },
       ],
+    },
+    {
+      id: "photos",
+      label: "Photos",
+      items: [{ id: "plan-photo", label: "Photo on the plan", action: "plan-photo" }],
     },
   ];
 }

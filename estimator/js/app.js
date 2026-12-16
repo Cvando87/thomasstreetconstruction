@@ -1532,6 +1532,7 @@ function syncCursor() {
 
 function toolItemOn(item) {
   if (item.action === "snap") return doc.snap;
+  if (item.tool === "symbol") return ui.armed === item.symbol;
   if (item.action) return false;
   if (ui.armed) return false;
   if (item.tool === "wall") return ui.tool === "wall" && ui.wallRole === item.wallRole;
@@ -1556,6 +1557,10 @@ function applyToolItem(item) {
     doc.snap = !doc.snap;
     scheduleSave();
     syncMeta();
+  } else if (item.action === "plan-photo") {
+    document.getElementById("planPhotoInput").click();
+  } else if (item.tool === "symbol") {
+    arm(item.symbol);
   } else if (item.tool === "floor") {
     ui.deckStyle = item.style || null;
     setTool("floor");
@@ -2796,37 +2801,7 @@ async function onLinePhoto(event) {
 
 function buildLibrary() {
   const root = document.getElementById("library");
-  const productHead = document.createElement("p");
-  productHead.className = "group-label";
-  productHead.textContent = "Products";
-  const productNote = document.createElement("p");
-  productNote.className = "group-note";
-  productNote.textContent = "Flooring is a product. Choose one, then click the outline on the plan.";
-  const productGrid = document.createElement("div");
-  productGrid.className = "symbol-grid";
-  for (const material of planToolFamilies().find((family) => family.id === "flooring").items) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "symbol-btn product-btn";
-    button.dataset.floor = material.floor;
-    button.draggable = true;
-    button.setAttribute("aria-pressed", "false");
-    const name = document.createElement("span");
-    name.textContent = material.label;
-    button.append(name);
-    button.addEventListener("dragstart", (event) => {
-      event.dataTransfer.setData("application/x-tsc-symbol", material.floor);
-      event.dataTransfer.setData("text/plain", material.floor);
-      event.dataTransfer.effectAllowed = "copy";
-    });
-    button.addEventListener("click", () => {
-      applyToolItem({ tool: "floor", floor: material.floor });
-    });
-    productGrid.append(button);
-  }
-  root.append(productHead, productNote, productGrid);
   const groups = [
-    ["trade", "Trade components", "Drag onto the plan, or select one and click the sheet."],
     ["electrical", "Electrical", "Coordination marks, kept apart from the shop trades."],
     ["plumbing", "Plumbing", "Coordination marks, kept apart from the shop trades."],
   ];
