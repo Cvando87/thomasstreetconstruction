@@ -1,0 +1,573 @@
+import { SYMBOLS } from "./catalog.js";
+import {
+  dist,
+  formatFeet,
+  frameView,
+  localToWorld,
+  segments,
+} from "./geometry.js";
+
+const NAVY = "#1B2A41";
+const BRASS = "#AD8B55";
+const PAPER = "#F6F3EE";
+const ELECTRICAL = "#24516E";
+const PLUMBING = "#1F5C57";
+
+const TAGS = {
+  cabinet: "CAB",
+  door: "DR",
+  garage: "GD",
+  entry: "ENTRY",
+  deck: "DECK",
+};
+
+function strokeWidth(zoom) {
+  return Math.max(0.055, 1.15 / zoom);
+}
+
+function drawLabel(ctx, zoom, text, x, y, color = NAVY) {
+  ctx.save();
+  ctx.font = `500 ${12 / zoom}px Jost, Helvetica, Arial, sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.setLineDash([]);
+  ctx.lineWidth = 4 / zoom;
+  ctx.strokeStyle = "rgba(246, 243, 238, 0.94)";
+  ctx.lineJoin = "round";
+  ctx.strokeText(text, x, y);
+  ctx.fillStyle = color;
+  ctx.fillText(text, x, y);
+  ctx.restore();
+}
+
+function drawSegmentLabel(ctx, zoom, a, b) {
+  const length = dist(a, b);
+  if (length < 0.4) return;
+  const mx = (a.x + b.x) / 2;
+  const my = (a.y + b.y) / 2;
+  const nx = -(b.y - a.y) / length;
+  const ny = (b.x - a.x) / length;
+  drawLabel(ctx, zoom, formatFeet(length), mx + nx * 1.05, my + ny * 1.05);
+}
+
+function drawWall(ctx, wall, zoom, selected) {
+  ctx.beginPath();
+  if (wall.kind === "rect") {
+    ctx.rect(wall.x, wall.y, wall.w, wall.h);
+  } else {
+    const pts = wall.points || [];
+    if (pts.length < 2) return;
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i += 1) ctx.lineTo(pts[i].x, pts[i].y);
+    if (wall.closed) ctx.closePath();
+  }
+  ctx.lineJoin = "miter";
+  ctx.lineCap = "square";
+  ctx.miterLimit = 2;
+  ctx.strokeStyle = NAVY;
+  ctx.lineWidth = 0.42;
+  ctx.stroke();
+  if (selected) {
+    ctx.strokeStyle = BRASS;
+    ctx.lineWidth = 0.09;
+    ctx.stroke();
+  }
+  if (wall.kind === "rect") {
+    drawLabel(ctx, zoom, formatFeet(wall.w), wall.x + wall.w / 2, wall.y + wall.h + 0.95);
+    drawLabel(ctx, zoom, formatFeet(wall.h), wall.x + wall.w + 1.05, wall.y + wall.h / 2);
+  } else {
+    for (const [a, b] of segments(wall)) drawSegmentLabel(ctx, zoom, a, b);
+  }
+}
+
+function drawDoorSwing(ctx, hingeX, hingeY, leaf, zoom) {
+  ctx.save();
+  ctx.lineWidth = strokeWidth(zoom);
+  ctx.strokeStyle = NAVY;
+  ctx.fillStyle = "rgba(27, 42, 65, 0.06)";
+  ctx.beginPath();
+  ctx.moveTo(hingeX, hingeY);
+  ctx.arc(hingeX, hingeY, leaf, 0, -Math.PI / 2, true);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(hingeX, hingeY);
+  ctx.lineTo(hingeX + leaf, hingeY);
+  ctx.moveTo(hingeX, hingeY);
+  ctx.lineTo(hingeX, hingeY - leaf);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(hingeX, hingeY, leaf, 0, -Math.PI / 2, true);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawSymbolShape(ctx, sym, zoom) {
+  const { w, h, type } = sym;
+  const lw = strokeWidth(zoom);
+  ctx.lineJoin = "miter";
+  ctx.lineCap = "butt";
+  ctx.lineWidth = lw;
+
+  if (type === "cabinet") {
+    ctx.fillStyle = "rgba(173, 139, 85, 0.22)";
+    ctx.strokeStyle = NAVY;
+    ctx.fillRect(-w / 2, -h / 2, w, h);
+    ctx.strokeRect(-w / 2, -h / 2, w, h);
+    const lip = Math.min(0.16, h * 0.16);
+    ctx.beginPath();
+    ctx.moveTo(-w / 2, -h / 2 + lip);
+    ctx.lineTo(w / 2, -h / 2 + lip);
+    const doors = Math.max(1, Math.round(w / 1.5));
+    for (let i = 1; i < doors; i += 1) {
+      const x = -w / 2 + (w * i) / doors;
+      ctx.moveTo(x, -h / 2 + lip);
+      ctx.lineTo(x, h / 2);
+    }
+    ctx.stroke();
+    return;
+  }
+
+  if (type === "window") {
+    ctx.fillStyle = "#F4F8F8";
+    ctx.strokeStyle = NAVY;
+    ctx.fillRect(-w / 2, -h / 2, w, h);
+    ctx.strokeRect(-w / 2, -h / 2, w, h);
+    ctx.beginPath();
+    ctx.moveTo(-w / 2, -h * 0.16);
+    ctx.lineTo(w / 2, -h * 0.16);
+    ctx.moveTo(-w / 2, h * 0.16);
+    ctx.lineTo(w / 2, h * 0.16);
+    ctx.moveTo(0, -h / 2);
+    ctx.lineTo(0, h / 2);
+    ctx.stroke();
+    return;
+  }
+
+  if (type === "door") {
+    const leaf = Math.min(w, h) - 0.2;
+    const hingeX = -w / 2 + 0.1;
+    const hingeY = h / 2 - 0.1;
+    drawDoorSwing(ctx, hingeX, hingeY, leaf, zoom);
+    return;
+  }
+
+  if (type === "garage") {
+    ctx.fillStyle = "#F7F5F2";
+    ctx.strokeStyle = NAVY;
+    ctx.fillRect(-w / 2, -h / 2, w, h);
+    ctx.strokeRect(-w / 2, -h / 2, w, h);
+    ctx.beginPath();
+    const panels = 4;
+    for (let i = 1; i < panels; i += 1) {
+      const y = -h / 2 + (h * i) / panels;
+      ctx.moveTo(-w / 2, y);
+      ctx.lineTo(w / 2, y);
+    }
+    ctx.stroke();
+    ctx.strokeRect(-0.4, -0.12, 0.8, 0.24);
+    return;
+  }
+
+  if (type === "entry") {
+    ctx.fillStyle = "rgba(27, 42, 65, 0.04)";
+    ctx.strokeStyle = NAVY;
+    ctx.fillRect(-w / 2, -h / 2, w, h);
+    ctx.strokeRect(-w / 2, -h / 2, w, h);
+    const doorW = Math.min(3, w * 0.46);
+    const side = Math.min(0.55, Math.max(0.25, (w - doorW) / 6));
+    const sideH = Math.min(0.7, h * 0.16);
+    const sill = h / 2 - sideH;
+    ctx.strokeRect(-doorW / 2 - side - 0.15, sill, side, sideH);
+    ctx.strokeRect(doorW / 2 + 0.15, sill, side, sideH);
+    ctx.beginPath();
+    ctx.moveTo(-w / 2 + 0.25, sill);
+    ctx.lineTo(w / 2 - 0.25, sill);
+    ctx.stroke();
+    const leaf = Math.min(doorW * 0.92, sill - (-h / 2) - 0.2);
+    drawDoorSwing(ctx, -doorW / 2, sill, Math.max(leaf, 1), zoom);
+    return;
+  }
+
+  if (type === "deck") {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(-w / 2, -h / 2, w, h);
+    ctx.clip();
+    ctx.fillStyle = "#F3EFE8";
+    ctx.fillRect(-w / 2, -h / 2, w, h);
+    ctx.strokeStyle = NAVY;
+    ctx.lineWidth = lw;
+    ctx.beginPath();
+    for (let y = -h / 2 + 0.5; y < h / 2 - 0.05; y += 0.5) {
+      ctx.moveTo(-w / 2, y);
+      ctx.lineTo(w / 2, y);
+    }
+    ctx.stroke();
+    ctx.restore();
+    ctx.strokeStyle = NAVY;
+    ctx.lineWidth = lw;
+    ctx.strokeRect(-w / 2, -h / 2, w, h);
+    return;
+  }
+
+  if (type === "outlet" || type === "switch" || type === "light" || type === "bib") {
+    const color = type === "bib" ? PLUMBING : ELECTRICAL;
+    const r = Math.min(w, h) * 0.32;
+    ctx.fillStyle = "#fff";
+    ctx.strokeStyle = color;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    if (type === "outlet") {
+      ctx.moveTo(-r * 0.28, -r * 0.38);
+      ctx.lineTo(-r * 0.28, r * 0.38);
+      ctx.moveTo(r * 0.28, -r * 0.38);
+      ctx.lineTo(r * 0.28, r * 0.38);
+      ctx.stroke();
+    } else if (type === "light") {
+      const k = r * 0.55;
+      ctx.moveTo(-k, -k);
+      ctx.lineTo(k, k);
+      ctx.moveTo(k, -k);
+      ctx.lineTo(-k, k);
+      ctx.stroke();
+    } else if (type === "bib") {
+      ctx.moveTo(r * 0.7, 0);
+      ctx.lineTo(r * 1.35, 0);
+      ctx.moveTo(r * 1.35, -r * 0.32);
+      ctx.lineTo(r * 1.35, r * 0.32);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = color;
+      ctx.font = `600 ${r * 1.15}px Jost, Helvetica, Arial, sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("S", 0, r * 0.04);
+    }
+    return;
+  }
+
+  if (type === "sink") {
+    ctx.fillStyle = "#fff";
+    ctx.strokeStyle = PLUMBING;
+    ctx.fillRect(-w / 2, -h / 2, w, h);
+    ctx.strokeRect(-w / 2, -h / 2, w, h);
+    ctx.beginPath();
+    ctx.ellipse(0, h * 0.06, w * 0.3, h * 0.28, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, -h * 0.28, Math.max(0.08, 2.2 / zoom), 0, Math.PI * 2);
+    ctx.fillStyle = PLUMBING;
+    ctx.fill();
+    return;
+  }
+
+  if (type === "toilet") {
+    ctx.fillStyle = "#fff";
+    ctx.strokeStyle = PLUMBING;
+    ctx.fillRect(-w * 0.34, -h / 2, w * 0.68, h * 0.28);
+    ctx.strokeRect(-w * 0.34, -h / 2, w * 0.68, h * 0.28);
+    ctx.beginPath();
+    ctx.ellipse(0, h * 0.08, w * 0.38, h * 0.28, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+}
+
+function drawSymbol(ctx, sym, zoom, { selected, showTag, showSize }) {
+  ctx.save();
+  ctx.translate(sym.x, sym.y);
+  ctx.rotate(((sym.rot || 0) * Math.PI) / 180);
+  drawSymbolShape(ctx, sym, zoom);
+  if (showTag && TAGS[sym.type] && sym.w * zoom > 34 && sym.h * zoom > 16) {
+    drawLabel(ctx, zoom, TAGS[sym.type], 0, 0);
+  }
+  ctx.restore();
+
+  if (showSize) {
+    const spec = SYMBOLS[sym.type];
+    if (spec && spec.group === "trade") {
+      const point = localToWorld(sym, 0, sym.h / 2 + 0.85);
+      drawLabel(ctx, zoom, `${formatFeet(sym.w)} × ${formatFeet(sym.h)}`, point.x, point.y);
+    }
+  }
+
+  if (selected) {
+    ctx.save();
+    ctx.translate(sym.x, sym.y);
+    ctx.rotate(((sym.rot || 0) * Math.PI) / 180);
+    const pad = 0.15;
+    ctx.strokeStyle = BRASS;
+    ctx.lineWidth = 1.5 / zoom;
+    ctx.setLineDash([5 / zoom, 4 / zoom]);
+    ctx.strokeRect(-sym.w / 2 - pad, -sym.h / 2 - pad, sym.w + pad * 2, sym.h + pad * 2);
+    ctx.setLineDash([]);
+    const handle = 8 / zoom;
+    ctx.fillStyle = "#fff";
+    ctx.strokeStyle = NAVY;
+    ctx.lineWidth = 1 / zoom;
+    ctx.fillRect(sym.w / 2 - handle / 2, sym.h / 2 - handle / 2, handle, handle);
+    ctx.strokeRect(sym.w / 2 - handle / 2, sym.h / 2 - handle / 2, handle, handle);
+    ctx.restore();
+  }
+}
+
+function drawDraft(ctx, draft, zoom) {
+  if (!draft) return;
+  ctx.save();
+  ctx.strokeStyle = NAVY;
+  ctx.fillStyle = "rgba(27, 42, 65, 0.04)";
+  ctx.lineWidth = 0.28;
+  ctx.setLineDash([0.35, 0.22]);
+  if (draft.kind === "poly" && draft.points.length) {
+    ctx.beginPath();
+    ctx.moveTo(draft.points[0].x, draft.points[0].y);
+    for (let i = 1; i < draft.points.length; i += 1) {
+      ctx.lineTo(draft.points[i].x, draft.points[i].y);
+    }
+    if (draft.cursor) ctx.lineTo(draft.cursor.x, draft.cursor.y);
+    ctx.stroke();
+    const pts = draft.cursor ? [...draft.points, draft.cursor] : draft.points;
+    for (let i = 1; i < pts.length; i += 1) drawSegmentLabel(ctx, zoom, pts[i - 1], pts[i]);
+  }
+  if (draft.kind === "rect" && draft.anchor && draft.cursor) {
+    const x = Math.min(draft.anchor.x, draft.cursor.x);
+    const y = Math.min(draft.anchor.y, draft.cursor.y);
+    const w = Math.abs(draft.cursor.x - draft.anchor.x);
+    const h = Math.abs(draft.cursor.y - draft.anchor.y);
+    ctx.strokeRect(x, y, w, h);
+    ctx.fillRect(x, y, w, h);
+    if (w >= 0.5) drawLabel(ctx, zoom, formatFeet(w), x + w / 2, y + h + 0.95);
+    if (h >= 0.5) drawLabel(ctx, zoom, formatFeet(h), x + w + 1.05, y + h / 2);
+  }
+  ctx.restore();
+}
+
+function drawMarker(ctx, photo, number, zoom, selected) {
+  const radius = Math.max(1.15, 16 / zoom);
+  ctx.beginPath();
+  ctx.arc(photo.x, photo.y, radius, 0, Math.PI * 2);
+  ctx.fillStyle = selected ? BRASS : NAVY;
+  ctx.fill();
+  ctx.lineWidth = Math.max(0.08, 2 / zoom);
+  ctx.strokeStyle = PAPER;
+  ctx.stroke();
+  ctx.fillStyle = "#fff";
+  ctx.font = `600 ${radius * 0.95}px Jost, Helvetica, Arial, sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(String(number), photo.x, photo.y + radius * 0.04);
+}
+
+function drawGrid(ctx, width, height, view) {
+  const x0 = -view.panX / view.zoom;
+  const y0 = -view.panY / view.zoom;
+  const x1 = (width - view.panX) / view.zoom;
+  const y1 = (height - view.panY) / view.zoom;
+  let step = view.zoom < 8 ? 5 : 1;
+  const span = Math.max(x1 - x0, y1 - y0);
+  if (span / step > 240) step = 5;
+  if (span / step > 240) step = 10;
+  const major = 5;
+  const i0 = Math.floor(x0 / step);
+  const i1 = Math.ceil(x1 / step);
+  const j0 = Math.floor(y0 / step);
+  const j1 = Math.ceil(y1 / step);
+  const majorLine = (index) => Math.round(index * step) % major === 0;
+
+  ctx.lineWidth = 1 / view.zoom;
+  ctx.beginPath();
+  ctx.strokeStyle = "#E4DDD3";
+  for (let i = i0; i <= i1; i += 1) {
+    if (majorLine(i)) continue;
+    const x = i * step;
+    ctx.moveTo(x, y0);
+    ctx.lineTo(x, y1);
+  }
+  for (let j = j0; j <= j1; j += 1) {
+    if (majorLine(j)) continue;
+    const y = j * step;
+    ctx.moveTo(x0, y);
+    ctx.lineTo(x1, y);
+  }
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.strokeStyle = "#CBBFAE";
+  for (let i = i0; i <= i1; i += 1) {
+    if (!majorLine(i)) continue;
+    const x = i * step;
+    ctx.moveTo(x, y0);
+    ctx.lineTo(x, y1);
+  }
+  for (let j = j0; j <= j1; j += 1) {
+    if (!majorLine(j)) continue;
+    const y = j * step;
+    ctx.moveTo(x0, y);
+    ctx.lineTo(x1, y);
+  }
+  ctx.stroke();
+}
+
+function drawRuler(ctx, width, height, view) {
+  ctx.save();
+  ctx.font = "11px Jost, Helvetica, Arial, sans-serif";
+  ctx.fillStyle = "#8A8175";
+  const x0 = -view.panX / view.zoom;
+  const x1 = (width - view.panX) / view.zoom;
+  const y0 = -view.panY / view.zoom;
+  const y1 = (height - view.panY) / view.zoom;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "top";
+  for (let n = Math.ceil(x0 / 5) * 5; n <= x1; n += 5) {
+    const sx = n * view.zoom + view.panX;
+    if (sx < 36 || sx > width - 12) continue;
+    ctx.fillText(String(n), sx, 6);
+  }
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  for (let n = Math.ceil(y0 / 5) * 5; n <= y1; n += 5) {
+    const sy = n * view.zoom + view.panY;
+    if (sy < 18 || sy > height - 36) continue;
+    ctx.fillText(String(n), 6, sy);
+  }
+  ctx.restore();
+}
+
+function drawScaleBar(ctx, width, height, view) {
+  const choices = [1, 2, 5, 10, 20, 40];
+  const want = 110 / view.zoom;
+  let feet = choices[0];
+  for (const choice of choices) {
+    if (Math.abs(choice - want) < Math.abs(feet - want)) feet = choice;
+  }
+  const px = feet * view.zoom;
+  const x = 16;
+  const y = height - 18;
+  ctx.save();
+  ctx.strokeStyle = NAVY;
+  ctx.fillStyle = NAVY;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x + px, y);
+  ctx.moveTo(x, y - 5);
+  ctx.lineTo(x, y + 5);
+  ctx.moveTo(x + px, y - 5);
+  ctx.lineTo(x + px, y + 5);
+  ctx.stroke();
+  ctx.font = "500 12px Jost, Helvetica, Arial, sans-serif";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "bottom";
+  ctx.fillText(formatFeet(feet), x, y - 7);
+  ctx.restore();
+}
+
+function drawSnapMark(ctx, point, zoom) {
+  if (!point) return;
+  const arm = 7 / zoom;
+  ctx.save();
+  ctx.strokeStyle = "#7D6134";
+  ctx.lineWidth = 1.25 / zoom;
+  ctx.beginPath();
+  ctx.moveTo(point.x - arm, point.y);
+  ctx.lineTo(point.x + arm, point.y);
+  ctx.moveTo(point.x, point.y - arm);
+  ctx.lineTo(point.x, point.y + arm);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/**
+ * Draw the sheet. `width` and `height` are in the same pixels as `view`.
+ * Selection chrome is omitted when `options.exportMode` is set.
+ */
+export function drawPlan(ctx, width, height, view, doc, options = {}) {
+  if (width < 2 || height < 2) return;
+  const zoom = view.zoom;
+  ctx.clearRect(0, 0, width, height);
+  ctx.fillStyle = PAPER;
+  ctx.fillRect(0, 0, width, height);
+
+  ctx.save();
+  ctx.translate(view.panX, view.panY);
+  ctx.scale(zoom, zoom);
+  drawGrid(ctx, width, height, view);
+
+  const selection = options.exportMode ? null : options.selection;
+  for (const wall of doc.walls || []) {
+    drawWall(ctx, wall, zoom, selection?.kind === "wall" && selection.id === wall.id);
+  }
+  for (const sym of doc.symbols || []) {
+    const selected = selection?.kind === "symbol" && selection.id === sym.id;
+    const sized = selected || (options.exportMode && SYMBOLS[sym.type]?.group === "trade" && sym.w >= 2);
+    drawSymbol(ctx, sym, zoom, {
+      selected,
+      showTag: !options.icon,
+      showSize: sized,
+    });
+  }
+  if (!options.exportMode) drawDraft(ctx, options.draft, zoom);
+
+  const planPhotos = (doc.photos || []).filter((photo) => photo.target === "plan");
+  planPhotos.forEach((photo, index) => {
+    drawMarker(
+      ctx,
+      photo,
+      index + 1,
+      zoom,
+      selection?.kind === "photo" && selection.id === photo.id,
+    );
+  });
+  if (!options.exportMode) drawSnapMark(ctx, options.snapCursor, zoom);
+  ctx.restore();
+
+  drawRuler(ctx, width, height, view);
+  drawScaleBar(ctx, width, height, view);
+
+  const empty = !(doc.walls || []).length && !(doc.symbols || []).length && !planPhotos.length && !options.draft;
+  if (empty && !options.exportMode) {
+    ctx.save();
+    ctx.fillStyle = "#5B636E";
+    ctx.font = "500 15px Jost, Helvetica, Arial, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("Walls, rooms, and marks land on this sheet.", width / 2, height / 2);
+    ctx.restore();
+  }
+}
+
+export function renderPlanImage(doc) {
+  const width = 1600;
+  const height = 1000;
+  const view = frameView(doc, width, height, 78);
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  drawPlan(ctx, width, height, view, doc, { exportMode: true });
+  return { dataUrl: canvas.toDataURL("image/png"), width, height };
+}
+
+export function paintSymbolIcon(canvas, type) {
+  const spec = SYMBOLS[type];
+  if (!spec) return;
+  const cssW = 56;
+  const cssH = 40;
+  const dpr = 2;
+  canvas.width = cssW * dpr;
+  canvas.height = cssH * dpr;
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, cssW, cssH);
+  const sym = { type, x: 0, y: 0, w: spec.w, h: spec.h, rot: 0 };
+  const zoom = Math.min((cssW - 8) / spec.w, (cssH - 8) / spec.h);
+  ctx.save();
+  ctx.translate(cssW / 2, cssH / 2);
+  ctx.scale(zoom, zoom);
+  drawSymbolShape(ctx, sym, zoom);
+  ctx.restore();
+}

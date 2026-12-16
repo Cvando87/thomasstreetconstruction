@@ -1,0 +1,1806 @@
+import { SYMBOL_LIST, SYMBOLS, TRADES, symbolTemplate, wallTemplate } from "./catalog.js";
+import { drawPlan, paintSymbolIcon } from "./draw.js";
+import {
+  clamp,
+  dist,
+  formatFeet,
+  frameView,
+  hitHandle,
+  hitSymbol,
+  hitWall,
+  roundQty,
+  snapPoint,
+  snapValue,
+  wallLength,
+  worldToLocal,
+} from "./geometry.js";
+import { exportQuotePdf } from "./pdf.js";
+import { buildQuoteContext, placeholderDraft } from "./quote-context.js";
+
+const STORAGE_KEY = "tsc-estimator-v1";
+
+const doc = loadProject();
+const ui = {
+  tool: "select",
+  armed: null,
+  selection: null,
+  draft: null,
+  cursor: null,
+  pendingPhoto: null,
+  space: false,
+  drag: null,
+  pan: null,
+  gesture: null,
+  focusLineId: null,
+};
+const past = [];
+const scopeRows = new Map();
+const photoRows = new Map();
+
+const canvas = document.getElementById("plan");
+const stage = document.getElementById("stage");
+const ctx = canvas.getContext("2d");
+
+function uid(prefix) {
+  return `${prefix}-${Math.random().toString(36).slice(2, 8)}${Date.now().toString(36).slice(-3)}`;
+}
+
+function defaultProject() {
+  return {
+    version: 1,
+    projectName: "",
+    clientName: "",
+    jobType: "remodel",
+    sheet: "floor",
+    snap: true,
+    view: { panX: 48, panY: 48, zoom: 16 },
+    walls: [],
+    symbols: [],
+    lines: [],
+    photos: [],
+  };
+}
+
+function loadProject() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return defaultProject();
+    return normalize(JSON.parse(raw));
+  } catch {
+    return defaultProject();
+  }
+}
+
+function normalize(raw) {
+  const project = defaultProject();
+  if (!raw || typeof raw !== "object") return project;
+  project.projectName = String(raw.projectName || "");
+  project.clientName = String(raw.clientName || "");
+  project.jobType = TRADES.some((trade) => trade.id === raw.jobType) ? raw.jobType : "remodel";
+  project.sheet = raw.sheet === "exterior" ? "exterior" : "floor";
+  project.snap = raw.snap !== false;
+  const view = raw.view || {};
+  project.view = {
+    panX: Number.isFinite(view.panX) ? view.panX : 48,
+    panY: Number.isFinite(view.panY) ? view.panY : 48,
+    zoom: clamp(Number.isFinite(view.zoom) ? view.zoom : 16, 6, 80),
+  };
+  project.walls = Array.isArray(raw.walls) ? raw.walls.filter(validWall) : [];
+  project.symbols = Array.isArray(raw.symbols) ? raw.symbols.filter(validSymbol) : [];
+  project.lines = Array.isArray(raw.lines) ? raw.lines.filter((line) => line && line.id).map(cleanLine) : [];
+  project.photos = Array.isArray(raw.photos) ? raw.photos.filter(validPhoto) : [];
+  return project;
+}
+
+function validWall(wall) {
+  if (!wall?.id) return false;
+  if (wall.kind === "rect") {
+    return [wall.x, wall.y, wall.w, wall.h].every(Number.isFinite) && wall.w > 0 && wall.h > 0;
+  }
+  return (
+    wall.kind === "poly" &&
+    Array.isArray(wall.points) &&
+    wall.points.length >= 2 &&
+    wall.points.every((point) => Number.isFinite(point.x) && Number.isFinite(point.y))
+  );
+}
+
+function validSymbol(sym) {
+  return (
+    sym?.id &&
+    SYMBOLS[sym.type] &&
+    [sym.x, sym.y, sym.w, sym.h].every(Number.isFinite) &&
+    sym.w > 0 &&
+    sym.h > 0
+  );
+}
+
+function validPhoto(photo) {
+  return photo?.id && typeof photo.dataUrl === "string" && photo.dataUrl.startsWith("data:image/");
+}
+
+function cleanLine(line) {
+  return {
+    id: String(line.id),
+    sourceKind: line.sourceKind === "wall" || line.sourceKind === "symbol" ? line.sourceKind : null,
+    sourceId: line.sourceId ? String(line.sourceId) : null,
+    detached: Boolean(line.detached),
+    trade: TRADES.some((trade) => trade.id === line.trade) ? line.trade : "remodel",
+    description: String(line.description || ""),
+    qty: line.qty === "" || line.qty == null ? "" : roundQty(line.qty),
+    unit: String(line.unit || "ea"),
+    price: String(line.price || ""),
+    notes: String(line.notes || ""),
+    symbolType: line.symbolType || null,
+    kind: line.kind === "coordination" ? "coordination" : "trade",
+    touched: Boolean(line.touched),
+    qtyLocked: Boolean(line.qtyLocked),
+  };
+}
+
+function saveNow() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(doc));
+    return true;
+  } catch {
+    setStatus("This browser could not store the whole project. Try fewer photos.");
+    return false;
+  }
+}
+
+let saveTimer = 0;
+function scheduleSave() {
+  window.clearTimeout(saveTimer);
+  saveTimer = window.setTimeout(saveNow, 200);
+}
+
+function snapshot() {
+  return JSON.stringify({
+    projectName: doc.projectName,
+    clientName: doc.clientName,
+    jobType: doc.jobType,
+    sheet: doc.sheet,
+    snap: doc.snap,
+    walls: doc.walls,
+    symbols: doc.symbols,
+    lines: doc.lines,
+    photos: doc.photos,
+  });
+}
+
+function remember() {
+  past.push(snapshot());
+  if (past.length > 25) past.shift();
+}
+
+function restore(raw) {
+  const data = JSON.parse(raw);
+  doc.projectName = data.projectName || "";
+  doc.clientName = data.clientName || "";
+  doc.jobType = data.jobType || "remodel";
+  doc.sheet = data.sheet || "floor";
+  doc.snap = data.snap !== false;
+  doc.walls = data.walls || [];
+  doc.symbols = data.symbols || [];
+  doc.lines = data.lines || [];
+  doc.photos = data.photos || [];
+}
+
+function undo() {
+  const raw = past.pop();
+  if (!raw) {
+    setStatus("Nothing to undo.");
+    return;
+  }
+  restore(raw);
+  ui.selection = null;
+  ui.draft = null;
+  ui.drag = null;
+  saveNow();
+  syncAll();
+  setStatus("Undid the last plan change.");
+}
+
+function setStatus(message) {
+  const el = document.getElementById("status");
+  if (el) el.textContent = message || "";
+}
+
+function lineById(id) {
+  return doc.lines.find((line) => line.id === id) || null;
+}
+function symbolById(id) {
+  return doc.symbols.find((sym) => sym.id === id) || null;
+}
+function wallById(id) {
+  return doc.walls.find((wall) => wall.id === id) || null;
+}
+function photoById(id) {
+  return doc.photos.find((photo) => photo.id === id) || null;
+}
+
+function baseLine(fields) {
+  return cleanLine({
+    id: uid("line"),
+    sourceKind: fields.sourceKind || null,
+    sourceId: fields.sourceId || null,
+    detached: false,
+    trade: fields.trade,
+    description: fields.description,
+    qty: fields.qty,
+    unit: fields.unit,
+    price: "",
+    notes: fields.notes || "",
+    symbolType: fields.symbolType || null,
+    kind: fields.kind || "trade",
+    touched: false,
+    qtyLocked: false,
+  });
+}
+
+function syncDerivedQty() {
+  for (const line of doc.lines) {
+    if (line.qtyLocked || line.detached || !line.sourceId) continue;
+    if (line.sourceKind === "symbol") {
+      const sym = symbolById(line.sourceId);
+      const spec = sym && SYMBOLS[sym.type];
+      if (spec) line.qty = spec.qty(sym);
+    } else if (line.sourceKind === "wall") {
+      const wall = wallById(line.sourceId);
+      if (wall) line.qty = roundQty(wallLength(wall));
+    }
+  }
+}
+
+function placeSymbol(type, point) {
+  const spec = SYMBOLS[type];
+  if (!spec) return;
+  remember();
+  const sym = {
+    id: uid("sym"),
+    type,
+    x: point.x,
+    y: point.y,
+    w: spec.w,
+    h: spec.h,
+    rot: 0,
+  };
+  doc.symbols.push(sym);
+  const line = baseLine({ ...symbolTemplate(sym), sourceKind: "symbol", sourceId: sym.id });
+  doc.lines.push(line);
+  ui.selection = { kind: "symbol", id: sym.id };
+  ui.focusLineId = line.id;
+  saveNow();
+  syncAll();
+  setStatus(`Placed ${spec.label.toLowerCase()}. Click to place another, or Esc to stop.`);
+}
+
+function addWall(wall) {
+  remember();
+  doc.walls.push(wall);
+  const line = baseLine({ ...wallTemplate(wall, doc.jobType), sourceKind: "wall", sourceId: wall.id });
+  doc.lines.push(line);
+  ui.selection = { kind: "wall", id: wall.id };
+  ui.focusLineId = line.id;
+  ui.draft = null;
+  saveNow();
+  syncAll();
+  setStatus(wall.kind === "rect" ? "Room added to the scope." : "Wall added to the scope.");
+}
+
+function addWallPoint(point) {
+  if (!ui.draft || ui.draft.kind !== "poly") {
+    ui.draft = { kind: "poly", points: [point], cursor: point };
+    syncChrome();
+    draw();
+    return;
+  }
+  const points = ui.draft.points;
+  const last = points[points.length - 1];
+  if (dist(last, point) < 0.25) return;
+  const first = points[0];
+  if (points.length >= 3 && dist(first, point) < 0.75) {
+    ui.draft.closed = true;
+    finishWall();
+    return;
+  }
+  points.push(point);
+  ui.draft.cursor = point;
+  syncChrome();
+  draw();
+}
+
+function finishWall() {
+  const draft = ui.draft;
+  if (!draft || draft.kind !== "poly") return;
+  const points = draft.points.filter((point, index, all) => {
+    if (index === 0) return true;
+    return dist(point, all[index - 1]) >= 0.2;
+  });
+  ui.draft = null;
+  if (points.length < 2) {
+    syncChrome();
+    draw();
+    setStatus("A wall needs two points.");
+    return;
+  }
+  addWall({
+    id: uid("wall"),
+    kind: "poly",
+    points,
+    closed: Boolean(draft.closed),
+  });
+}
+
+function roomClick(point) {
+  if (!ui.draft || ui.draft.kind !== "rect") {
+    ui.draft = { kind: "rect", anchor: point, cursor: point };
+    syncChrome();
+    draw();
+    return;
+  }
+  const anchor = ui.draft.anchor;
+  const x = Math.min(anchor.x, point.x);
+  const y = Math.min(anchor.y, point.y);
+  const w = Math.abs(point.x - anchor.x);
+  const h = Math.abs(point.y - anchor.y);
+  ui.draft = null;
+  if (w < 1 || h < 1) {
+    syncChrome();
+    draw();
+    setStatus("A room needs at least a foot each way.");
+    return;
+  }
+  addWall({ id: uid("wall"), kind: "rect", x, y, w, h });
+}
+
+function releaseLine(line) {
+  if (!line) return;
+  if (line.touched || line.qtyLocked) {
+    line.detached = true;
+    line.sourceId = null;
+    line.sourceKind = null;
+    setStatus("Mark removed. The edited line stays, detached from the plan.");
+    return;
+  }
+  for (const photo of doc.photos) {
+    if (photo.lineId === line.id) {
+      photo.lineId = null;
+      if (photo.target === "line") photo.target = "loose";
+    }
+  }
+  doc.lines = doc.lines.filter((item) => item.id !== line.id);
+  setStatus("Removed the mark and its scope line.");
+}
+
+function deleteSelection() {
+  const sel = ui.selection;
+  if (!sel) return;
+  remember();
+  if (sel.kind === "photo") {
+    doc.photos = doc.photos.filter((photo) => photo.id !== sel.id);
+    setStatus("Photo removed.");
+  } else if (sel.kind === "wall") {
+    const line = doc.lines.find((item) => item.sourceKind === "wall" && item.sourceId === sel.id && !item.detached);
+    doc.walls = doc.walls.filter((wall) => wall.id !== sel.id);
+    if (line) releaseLine(line);
+    else setStatus("Mark removed.");
+  } else if (sel.kind === "symbol") {
+    const line = doc.lines.find((item) => item.sourceKind === "symbol" && item.sourceId === sel.id && !item.detached);
+    doc.symbols = doc.symbols.filter((sym) => sym.id !== sel.id);
+    if (line) releaseLine(line);
+    else setStatus("Mark removed.");
+  }
+  ui.selection = null;
+  saveNow();
+  syncAll();
+}
+
+function removeLine(id) {
+  const line = lineById(id);
+  if (!line) return;
+  remember();
+  for (const photo of doc.photos) {
+    if (photo.lineId === id) {
+      photo.lineId = null;
+      if (photo.target === "line") photo.target = "loose";
+    }
+  }
+  doc.lines = doc.lines.filter((item) => item.id !== id);
+  saveNow();
+  syncAll();
+  setStatus(line.sourceId ? "Line removed. The mark is still on the plan." : "Line removed.");
+}
+
+function rotateSelection(delta) {
+  if (ui.selection?.kind !== "symbol") return;
+  const sym = symbolById(ui.selection.id);
+  if (!sym) return;
+  remember();
+  sym.rot = (((sym.rot || 0) + delta) % 360 + 360) % 360;
+  saveNow();
+  syncAll();
+}
+
+function hitTest(world) {
+  const zoom = doc.view.zoom;
+  const photos = doc.photos.filter((photo) => photo.target === "plan");
+  for (let i = photos.length - 1; i >= 0; i -= 1) {
+    const photo = photos[i];
+    if (Math.hypot(world.x - photo.x, world.y - photo.y) <= Math.max(1.3, 16 / zoom)) {
+      return { kind: "photo", id: photo.id };
+    }
+  }
+  for (let i = doc.symbols.length - 1; i >= 0; i -= 1) {
+    if (hitSymbol(doc.symbols[i], world.x, world.y, zoom)) {
+      return { kind: "symbol", id: doc.symbols[i].id };
+    }
+  }
+  for (let i = doc.walls.length - 1; i >= 0; i -= 1) {
+    if (hitWall(doc.walls[i], world, zoom)) return { kind: "wall", id: doc.walls[i].id };
+  }
+  return null;
+}
+
+function canvasPoint(event) {
+  const rect = canvas.getBoundingClientRect();
+  const width = canvas.clientWidth || rect.width || 1;
+  const height = canvas.clientHeight || rect.height || 1;
+  return {
+    x: ((event.clientX - rect.left) * width) / (rect.width || 1),
+    y: ((event.clientY - rect.top) * height) / (rect.height || 1),
+  };
+}
+
+function eventToWorld(event) {
+  const point = canvasPoint(event);
+  return {
+    x: (point.x - doc.view.panX) / doc.view.zoom,
+    y: (point.y - doc.view.panY) / doc.view.zoom,
+  };
+}
+
+function beginPan(event, origin) {
+  ui.pan = {
+    pointerId: event.pointerId,
+    x: origin ? origin.x : event.clientX,
+    y: origin ? origin.y : event.clientY,
+    panX: doc.view.panX,
+    panY: doc.view.panY,
+  };
+  syncCursor();
+}
+
+function beginDrag(event, hit, mode) {
+  const item =
+    hit.kind === "symbol" ? symbolById(hit.id) : hit.kind === "wall" ? wallById(hit.id) : photoById(hit.id);
+  if (!item) return;
+  ui.drag = {
+    mode,
+    pointerId: event.pointerId,
+    kind: hit.kind,
+    id: hit.id,
+    start: eventToWorld(event),
+    origin: JSON.parse(JSON.stringify(item)),
+    snapshot: snapshot(),
+    moved: false,
+  };
+}
+
+function applyDrag(world) {
+  const drag = ui.drag;
+  if (!drag) return;
+  const dx = world.x - drag.start.x;
+  const dy = world.y - drag.start.y;
+  if (drag.mode === "resize") {
+    const sym = symbolById(drag.id);
+    const spec = SYMBOLS[sym.type];
+    const local = worldToLocal(drag.origin, world.x, world.y);
+    sym.x = drag.origin.x;
+    sym.y = drag.origin.y;
+    sym.rot = drag.origin.rot || 0;
+    sym.w = clamp(snapValue(Math.abs(local.x) * 2, doc.snap), spec.minW, 80);
+    sym.h = clamp(snapValue(Math.abs(local.y) * 2, doc.snap), spec.minH, 80);
+    drag.moved = true;
+    return;
+  }
+  if (Math.hypot(dx, dy) > 0.08) drag.moved = true;
+  if (drag.kind === "symbol") {
+    const sym = symbolById(drag.id);
+    sym.x = snapValue(drag.origin.x + dx, doc.snap);
+    sym.y = snapValue(drag.origin.y + dy, doc.snap);
+  } else if (drag.kind === "photo") {
+    const photo = photoById(drag.id);
+    photo.x = snapValue(drag.origin.x + dx, doc.snap);
+    photo.y = snapValue(drag.origin.y + dy, doc.snap);
+  } else if (drag.kind === "wall") {
+    const wall = wallById(drag.id);
+    if (wall.kind === "rect") {
+      wall.x = snapValue(drag.origin.x + dx, doc.snap);
+      wall.y = snapValue(drag.origin.y + dy, doc.snap);
+    } else {
+      wall.points = drag.origin.points.map((point) => ({
+        x: snapValue(point.x + dx, doc.snap),
+        y: snapValue(point.y + dy, doc.snap),
+      }));
+    }
+  }
+}
+
+function finishDrag() {
+  const drag = ui.drag;
+  ui.drag = null;
+  if (drag?.moved) {
+    past.push(drag.snapshot);
+    if (past.length > 25) past.shift();
+    syncDerivedQty();
+    saveNow();
+  }
+  syncCursor();
+  syncAll();
+}
+
+function onPointerDown(event) {
+  if (!event.isPrimary) return;
+  canvas.focus({ preventScroll: true });
+  if (event.button === 1 || ui.space || (ui.tool === "pan" && event.button === 0)) {
+    event.preventDefault();
+    canvas.setPointerCapture(event.pointerId);
+    beginPan(event);
+    return;
+  }
+  if (event.button !== 0) return;
+  canvas.setPointerCapture(event.pointerId);
+  const world = eventToWorld(event);
+  ui.gesture = { x: event.clientX, y: event.clientY, pointerId: event.pointerId, world };
+
+  const placing = ui.pendingPhoto || ui.armed || ui.tool === "wall" || ui.tool === "room";
+  if (placing) return;
+
+  if (ui.selection?.kind === "symbol") {
+    const sym = symbolById(ui.selection.id);
+    if (sym && hitHandle(sym, world.x, world.y, doc.view.zoom)) {
+      beginDrag(event, ui.selection, "resize");
+      return;
+    }
+  }
+  const hit = hitTest(world);
+  if (hit) {
+    ui.selection = { kind: hit.kind, id: hit.id };
+    beginDrag(event, hit, "move");
+    syncChrome();
+    syncScope();
+    draw();
+    return;
+  }
+  ui.gesture.empty = true;
+}
+
+function onPointerMove(event) {
+  const world = eventToWorld(event);
+  ui.cursor = world;
+  if (ui.pan && ui.pan.pointerId === event.pointerId) {
+    doc.view.panX = ui.pan.panX + (event.clientX - ui.pan.x);
+    doc.view.panY = ui.pan.panY + (event.clientY - ui.pan.y);
+    draw();
+    return;
+  }
+  if (ui.drag && ui.drag.pointerId === event.pointerId) {
+    applyDrag(world);
+    draw();
+    syncInspector();
+    return;
+  }
+  if (ui.gesture?.empty && ui.gesture.pointerId === event.pointerId) {
+    if (Math.hypot(event.clientX - ui.gesture.x, event.clientY - ui.gesture.y) > 4) {
+      beginPan(event, ui.gesture);
+      ui.gesture = null;
+    }
+    return;
+  }
+  if (ui.draft) {
+    ui.draft.cursor = snapPoint(world, doc.snap);
+    draw();
+  }
+}
+
+function onPointerUp(event) {
+  if (ui.pan && ui.pan.pointerId === event.pointerId) {
+    ui.pan = null;
+    ui.gesture = null;
+    scheduleSave();
+    syncCursor();
+    syncMeta();
+    return;
+  }
+  if (ui.drag && ui.drag.pointerId === event.pointerId) {
+    ui.gesture = null;
+    finishDrag();
+    return;
+  }
+  const gesture = ui.gesture;
+  ui.gesture = null;
+  if (!gesture || gesture.pointerId !== event.pointerId) return;
+  if (Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) > 6) return;
+  const point = snapPoint(eventToWorld(event), doc.snap);
+  if (ui.pendingPhoto) {
+    commitPendingPhoto(point);
+    return;
+  }
+  if (ui.armed) {
+    placeSymbol(ui.armed, point);
+    return;
+  }
+  if (ui.tool === "wall") {
+    addWallPoint(point);
+    return;
+  }
+  if (ui.tool === "room") {
+    roomClick(point);
+    return;
+  }
+  if (gesture.empty) {
+    ui.selection = null;
+    syncAll();
+  }
+}
+
+function onWheel(event) {
+  event.preventDefault();
+  const point = canvasPoint(event);
+  const world = {
+    x: (point.x - doc.view.panX) / doc.view.zoom,
+    y: (point.y - doc.view.panY) / doc.view.zoom,
+  };
+  const factor = event.deltaY < 0 ? 1.1 : 1 / 1.1;
+  const next = clamp(doc.view.zoom * factor, 6, 80);
+  doc.view.zoom = next;
+  doc.view.panX = point.x - world.x * next;
+  doc.view.panY = point.y - world.y * next;
+  draw();
+  scheduleSave();
+  syncMeta();
+}
+
+function zoomBy(factor) {
+  const width = canvas.clientWidth || 1;
+  const height = canvas.clientHeight || 1;
+  const cx = width / 2;
+  const cy = height / 2;
+  const worldX = (cx - doc.view.panX) / doc.view.zoom;
+  const worldY = (cy - doc.view.panY) / doc.view.zoom;
+  const next = clamp(doc.view.zoom * factor, 6, 80);
+  doc.view.zoom = next;
+  doc.view.panX = cx - worldX * next;
+  doc.view.panY = cy - worldY * next;
+  draw();
+  scheduleSave();
+  syncMeta();
+}
+
+function fitView() {
+  doc.view = frameView(doc, canvas.clientWidth || 800, canvas.clientHeight || 600, 64);
+  draw();
+  scheduleSave();
+  syncMeta();
+}
+
+function overlay() {
+  let snapCursor = null;
+  if (ui.cursor && (ui.pendingPhoto || ui.armed || ui.tool === "wall" || ui.tool === "room")) {
+    snapCursor = snapPoint(ui.cursor, doc.snap);
+  }
+  return {
+    selection: ui.selection,
+    draft: ui.draft,
+    snapCursor,
+  };
+}
+
+function draw() {
+  drawPlan(ctx, canvas.clientWidth, canvas.clientHeight, doc.view, doc, overlay());
+}
+
+function resizeCanvas() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const width = stage.clientWidth;
+  const height = stage.clientHeight;
+  if (width < 2 || height < 2) return;
+  canvas.width = Math.round(width * dpr);
+  canvas.height = Math.round(height * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  draw();
+}
+
+function hintText() {
+  if (ui.pendingPhoto) return "Click the plan where the photo belongs.";
+  if (ui.armed) {
+    const label = SYMBOLS[ui.armed]?.label.toLowerCase() || "mark";
+    return `Click the plan to place a ${label}.`;
+  }
+  if (ui.tool === "wall") {
+    return ui.draft ? "Click the next point. Finish closes the run." : "Click to start a wall.";
+  }
+  if (ui.tool === "room") {
+    return ui.draft ? "Click the opposite corner." : "Click the first corner of a room.";
+  }
+  if (ui.tool === "pan") return "Drag the sheet. The wheel zooms.";
+  return "Drag a mark to move it. The wheel zooms. Delete removes the selection.";
+}
+
+function syncMeta() {
+  const zoom = Math.round(doc.view.zoom);
+  document.getElementById("zoomLabel").textContent = doc.snap ? `${zoom} px/ft · snap 6"` : `${zoom} px/ft · snap off`;
+  document.getElementById("hint").textContent = hintText();
+  const snapBtn = document.getElementById("snapBtn");
+  snapBtn.setAttribute("aria-pressed", doc.snap ? "true" : "false");
+  snapBtn.textContent = doc.snap ? "Snap 6\"" : "Snap off";
+}
+
+function syncCursor() {
+  if (ui.pan) canvas.style.cursor = "grabbing";
+  else if (ui.drag) canvas.style.cursor = "grabbing";
+  else if (ui.space || ui.tool === "pan") canvas.style.cursor = "grab";
+  else if (ui.pendingPhoto || ui.armed || ui.tool === "wall" || ui.tool === "room") canvas.style.cursor = "crosshair";
+  else canvas.style.cursor = "default";
+}
+
+function syncTools() {
+  for (const button of document.querySelectorAll("[data-tool]")) {
+    const on = button.dataset.tool === ui.tool && !ui.armed;
+    button.classList.toggle("is-on", on);
+    button.setAttribute("aria-pressed", on ? "true" : "false");
+  }
+  for (const button of document.querySelectorAll(".symbol-btn")) {
+    const on = button.dataset.type === ui.armed;
+    button.classList.toggle("is-armed", on);
+    button.setAttribute("aria-pressed", on ? "true" : "false");
+  }
+}
+
+function syncBanner() {
+  const banner = document.getElementById("banner");
+  const done = document.getElementById("bannerDone");
+  let text = "";
+  let showDone = false;
+  if (ui.pendingPhoto) text = "Click the plan where this photo belongs.";
+  else if (ui.draft?.kind === "poly") {
+    text = ui.draft.points.length >= 2 ? "Click the next point, or finish the wall." : "Click the next point.";
+    showDone = ui.draft.points.length >= 2;
+  } else if (ui.draft?.kind === "rect") text = "Click the opposite corner.";
+  else if (ui.armed) text = `Click the plan to place a ${SYMBOLS[ui.armed].label.toLowerCase()}.`;
+  banner.classList.toggle("is-on", Boolean(text));
+  document.getElementById("bannerText").textContent = text;
+  done.hidden = !showDone;
+}
+
+function syncFields() {
+  const fields = [
+    ["projectName", "projectName"],
+    ["clientName", "clientName"],
+  ];
+  for (const [id, key] of fields) {
+    const el = document.getElementById(id);
+    if (document.activeElement !== el && el.value !== doc[key]) el.value = doc[key];
+  }
+  const job = document.getElementById("jobType");
+  if (document.activeElement !== job && job.value !== doc.jobType) job.value = doc.jobType;
+  const sheet = document.getElementById("sheet");
+  if (document.activeElement !== sheet && sheet.value !== doc.sheet) sheet.value = doc.sheet;
+}
+
+function syncSummary() {
+  document.getElementById("planSummary").textContent = buildQuoteContext(doc).planSummary.text;
+}
+
+function syncInspector() {
+  const root = document.getElementById("inspector");
+  const sel = ui.selection;
+  const key = sel ? `${sel.kind}:${sel.id}` : "";
+  if (root.dataset.key === key) {
+    patchInspector(root);
+    return;
+  }
+  root.dataset.key = key;
+  root.replaceChildren();
+  const title = document.createElement("p");
+  title.className = "group-label";
+  title.textContent = "Selected";
+  root.append(title);
+  if (!sel) {
+    const note = document.createElement("p");
+    note.className = "group-note";
+    note.textContent = "Select a mark to move it, resize it, or remove it.";
+    root.append(note);
+    return;
+  }
+  if (sel.kind === "symbol") buildSymbolInspector(root, sel.id);
+  else if (sel.kind === "wall") buildWallInspector(root, sel.id);
+  else buildPhotoInspector(root, sel.id);
+}
+
+function patchInspector(root) {
+  if (ui.selection?.kind === "symbol") {
+    const sym = symbolById(ui.selection.id);
+    if (!sym) return;
+    for (const name of ["w", "h"]) {
+      const input = root.querySelector(`[data-bind="${name}"]`);
+      if (input && document.activeElement !== input) input.value = String(roundQty(sym[name]));
+    }
+  }
+  if (ui.selection?.kind === "wall") {
+    const wall = wallById(ui.selection.id);
+    const read = root.querySelector("[data-readout]");
+    if (wall && read) read.textContent = formatFeet(wallLength(wall));
+  }
+}
+
+function buildSymbolInspector(root, id) {
+  const sym = symbolById(id);
+  const spec = sym && SYMBOLS[sym.type];
+  if (!spec) return;
+  const name = document.createElement("p");
+  name.className = "inspector-name";
+  name.textContent = spec.label;
+  root.append(name);
+  const grid = document.createElement("div");
+  grid.className = "inspector-grid";
+  grid.append(sizeField(id, "w", "Width"), sizeField(id, "h", "Depth"));
+  root.append(grid);
+  const actions = document.createElement("div");
+  actions.className = "line-actions";
+  const rotate = document.createElement("button");
+  rotate.type = "button";
+  rotate.className = "text-btn";
+  rotate.textContent = "Rotate";
+  rotate.addEventListener("click", () => rotateSelection(90));
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.className = "text-btn";
+  remove.textContent = "Delete";
+  remove.addEventListener("click", deleteSelection);
+  actions.append(rotate, remove);
+  root.append(actions);
+}
+
+function sizeField(id, name, label) {
+  const wrap = document.createElement("label");
+  wrap.textContent = label;
+  const input = document.createElement("input");
+  input.type = "number";
+  input.min = "0.5";
+  input.step = "0.5";
+  input.dataset.bind = name;
+  input.value = String(symbolById(id)[name]);
+  let before = "";
+  let edited = false;
+  input.addEventListener("focus", () => {
+    before = snapshot();
+    edited = false;
+  });
+  input.addEventListener("input", () => {
+    const sym = symbolById(id);
+    const spec = SYMBOLS[sym.type];
+    const value = Number(input.value);
+    if (!sym || !Number.isFinite(value)) return;
+    if (!edited) {
+      past.push(before);
+      if (past.length > 25) past.shift();
+      edited = true;
+    }
+    const min = name === "w" ? spec.minW : spec.minH;
+    sym[name] = clamp(value, min, 80);
+    syncDerivedQty();
+    draw();
+    syncScope();
+    syncSummary();
+    scheduleSave();
+  });
+  input.addEventListener("change", () => {
+    const sym = symbolById(id);
+    const spec = SYMBOLS[sym.type];
+    if (!sym) return;
+    const min = name === "w" ? spec.minW : spec.minH;
+    sym[name] = clamp(snapValue(sym[name], doc.snap), min, 80);
+    input.value = String(sym[name]);
+    syncDerivedQty();
+    saveNow();
+    syncScope();
+    draw();
+  });
+  wrap.append(input);
+  return wrap;
+}
+
+function buildWallInspector(root, id) {
+  const wall = wallById(id);
+  if (!wall) return;
+  const name = document.createElement("p");
+  name.className = "inspector-name";
+  name.textContent = wall.kind === "rect" ? "Room outline" : "Wall";
+  const read = document.createElement("p");
+  read.className = "group-note";
+  read.dataset.readout = "length";
+  read.textContent = formatFeet(wallLength(wall));
+  const actions = document.createElement("div");
+  actions.className = "line-actions";
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.className = "text-btn";
+  remove.textContent = "Delete";
+  remove.addEventListener("click", deleteSelection);
+  actions.append(remove);
+  root.append(name, read, actions);
+}
+
+function buildPhotoInspector(root, id) {
+  const photo = photoById(id);
+  if (!photo) return;
+  const name = document.createElement("p");
+  name.className = "inspector-name";
+  name.textContent = "Photo mark";
+  const note = document.createElement("p");
+  note.className = "group-note";
+  note.textContent = "Drag the mark to move it. The caption sits with the photo.";
+  const actions = document.createElement("div");
+  actions.className = "line-actions";
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.className = "text-btn";
+  remove.textContent = "Delete";
+  remove.addEventListener("click", deleteSelection);
+  actions.append(remove);
+  root.append(name, note, actions);
+}
+
+function setIfIdle(el, value) {
+  if (document.activeElement === el) return;
+  const next = value == null ? "" : String(value);
+  if (el.value !== next) el.value = next;
+}
+
+function syncScope() {
+  const list = document.getElementById("scopeList");
+  const seen = new Set();
+  for (const line of doc.lines) {
+    seen.add(line.id);
+    let row = scopeRows.get(line.id);
+    if (!row) {
+      row = buildScopeRow(line);
+      scopeRows.set(line.id, row);
+    }
+    updateScopeRow(row, line);
+    list.appendChild(row);
+  }
+  for (const [id, row] of scopeRows) {
+    if (seen.has(id)) continue;
+    row.remove();
+    scopeRows.delete(id);
+  }
+  document.getElementById("scopeEmpty").hidden = doc.lines.length > 0;
+  if (ui.focusLineId) {
+    scopeRows.get(ui.focusLineId)?.scrollIntoView({ block: "nearest" });
+    ui.focusLineId = null;
+  }
+  syncTotals();
+}
+
+function buildScopeRow(line) {
+  const row = document.createElement("article");
+  row.className = "line";
+  row.dataset.id = line.id;
+
+  const trade = document.createElement("select");
+  trade.className = "line-trade";
+  trade.setAttribute("aria-label", "Trade");
+  for (const item of TRADES) {
+    const option = document.createElement("option");
+    option.value = item.id;
+    option.textContent = item.label;
+    trade.append(option);
+  }
+  trade.addEventListener("change", () => {
+    const current = lineById(row.dataset.id);
+    if (!current) return;
+    current.trade = trade.value;
+    current.touched = true;
+    scheduleSave();
+    syncSummary();
+  });
+
+  const description = document.createElement("input");
+  description.className = "line-desc";
+  description.type = "text";
+  description.setAttribute("aria-label", "Description");
+  description.autocomplete = "off";
+  description.addEventListener("input", () => {
+    const current = lineById(row.dataset.id);
+    if (!current) return;
+    current.description = description.value;
+    current.touched = true;
+    scheduleSave();
+    syncSummary();
+  });
+
+  const qty = document.createElement("input");
+  qty.className = "line-qty";
+  qty.type = "number";
+  qty.min = "0";
+  qty.step = "0.01";
+  qty.setAttribute("aria-label", "Quantity");
+  qty.addEventListener("input", () => {
+    const current = lineById(row.dataset.id);
+    if (!current) return;
+    current.qtyLocked = true;
+    current.qty = qty.value === "" ? "" : Number(qty.value);
+    scheduleSave();
+    syncTotals();
+  });
+
+  const unit = document.createElement("input");
+  unit.className = "line-unit";
+  unit.type = "text";
+  unit.setAttribute("aria-label", "Unit");
+  unit.autocomplete = "off";
+  unit.addEventListener("input", () => {
+    const current = lineById(row.dataset.id);
+    if (!current) return;
+    current.unit = unit.value;
+    current.touched = true;
+    scheduleSave();
+  });
+
+  const price = document.createElement("input");
+  price.className = "line-price";
+  price.type = "text";
+  price.placeholder = "TBD";
+  price.setAttribute("aria-label", "Price");
+  price.autocomplete = "off";
+  price.addEventListener("input", () => {
+    const current = lineById(row.dataset.id);
+    if (!current) return;
+    current.price = price.value;
+    current.touched = true;
+    scheduleSave();
+    syncTotals();
+  });
+
+  const notes = document.createElement("textarea");
+  notes.className = "line-notes";
+  notes.rows = 2;
+  notes.placeholder = "Notes";
+  notes.setAttribute("aria-label", "Notes");
+  notes.addEventListener("input", () => {
+    const current = lineById(row.dataset.id);
+    if (!current) return;
+    current.notes = notes.value;
+    current.touched = true;
+    scheduleSave();
+  });
+
+  const photos = document.createElement("div");
+  photos.className = "line-photos";
+  const badge = document.createElement("p");
+  badge.className = "line-badge";
+  const actions = document.createElement("div");
+  actions.className = "line-actions";
+  const addPhoto = document.createElement("button");
+  addPhoto.type = "button";
+  addPhoto.className = "text-btn";
+  addPhoto.textContent = "Add photo";
+  addPhoto.addEventListener("click", () => {
+    ui.photoLineId = row.dataset.id;
+    document.getElementById("linePhotoInput").click();
+  });
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.className = "text-btn";
+  remove.textContent = "Remove line";
+  remove.addEventListener("click", () => removeLine(row.dataset.id));
+  actions.append(addPhoto, remove);
+
+  row.append(trade, description, qty, unit, price, notes, photos, badge, actions);
+  row.addEventListener("click", (event) => {
+    if (event.target.closest("input, select, textarea, button")) return;
+    const current = lineById(row.dataset.id);
+    if (!current?.sourceId || current.detached) return;
+    ui.selection = { kind: current.sourceKind, id: current.sourceId };
+    revealSelection();
+    syncAll();
+  });
+  return row;
+}
+
+function updateScopeRow(row, line) {
+  setIfIdle(row.querySelector(".line-trade"), line.trade);
+  setIfIdle(row.querySelector(".line-desc"), line.description);
+  setIfIdle(row.querySelector(".line-qty"), line.qty);
+  setIfIdle(row.querySelector(".line-unit"), line.unit);
+  setIfIdle(row.querySelector(".line-price"), line.price);
+  setIfIdle(row.querySelector(".line-notes"), line.notes);
+  const onPlan = Boolean(line.sourceId) && !line.detached;
+  row.classList.toggle("is-current", Boolean(ui.selection && onPlan && ui.selection.kind === line.sourceKind && ui.selection.id === line.sourceId));
+  const badge = row.querySelector(".line-badge");
+  if (line.detached) badge.textContent = "Detached from the plan";
+  else if (line.sourceId) badge.textContent = "On the plan";
+  else badge.textContent = "Not on the plan";
+  const sig = doc.photos.filter((photo) => photo.lineId === line.id).map((photo) => photo.id).join("|");
+  if (row.dataset.photos !== sig) {
+    const box = row.querySelector(".line-photos");
+    box.replaceChildren();
+    for (const photo of doc.photos.filter((item) => item.lineId === line.id)) {
+      const img = document.createElement("img");
+      img.src = photo.dataUrl;
+      img.alt = photo.caption || "Photo on this line";
+      box.append(img);
+    }
+    row.dataset.photos = sig;
+  }
+}
+
+function parsePrice(value) {
+  if (value == null) return null;
+  const raw = String(value).trim();
+  if (!raw) return null;
+  const n = Number(raw.replace(/[$,\s]/g, ""));
+  return Number.isFinite(n) ? n : null;
+}
+
+function syncTotals() {
+  const el = document.getElementById("totals");
+  if (!doc.lines.length) {
+    el.textContent = "";
+    return;
+  }
+  const priced = doc.lines.map((line) => parsePrice(line.price)).filter((n) => n != null);
+  if (!priced.length) {
+    el.textContent = `${doc.lines.length} ${doc.lines.length === 1 ? "line" : "lines"}. No prices entered.`;
+    return;
+  }
+  const sum = priced.reduce((total, n) => total + n, 0);
+  const money = sum.toLocaleString("en-US", { style: "currency", currency: "USD" });
+  el.textContent = `${priced.length} of ${doc.lines.length} priced · ${money} entered`;
+}
+
+function photoMeta(photo) {
+  if (photo.target === "plan") {
+    const index = doc.photos.filter((item) => item.target === "plan").findIndex((item) => item.id === photo.id);
+    return `On the plan · mark ${index + 1}`;
+  }
+  if (photo.lineId) {
+    const line = lineById(photo.lineId);
+    return line ? `With “${line.description || "a line"}”` : "With a scope line";
+  }
+  return "Not attached";
+}
+
+function syncPhotos() {
+  const list = document.getElementById("photoTray");
+  const seen = new Set();
+  for (const photo of doc.photos) {
+    seen.add(photo.id);
+    let row = photoRows.get(photo.id);
+    if (!row) {
+      row = buildPhotoRow(photo);
+      photoRows.set(photo.id, row);
+    }
+    updatePhotoRow(row, photo);
+    list.appendChild(row);
+  }
+  for (const [id, row] of photoRows) {
+    if (seen.has(id)) continue;
+    row.remove();
+    photoRows.delete(id);
+  }
+  document.getElementById("photoEmpty").hidden = doc.photos.length > 0;
+}
+
+function buildPhotoRow(photo) {
+  const row = document.createElement("article");
+  row.className = "photo-row";
+  row.dataset.id = photo.id;
+  const img = document.createElement("img");
+  img.alt = "";
+  const caption = document.createElement("input");
+  caption.type = "text";
+  caption.placeholder = "Caption";
+  caption.setAttribute("aria-label", "Photo caption");
+  caption.autocomplete = "off";
+  caption.addEventListener("input", () => {
+    const current = photoById(row.dataset.id);
+    if (!current) return;
+    current.caption = caption.value;
+    scheduleSave();
+  });
+  const meta = document.createElement("p");
+  meta.className = "photo-meta";
+  const actions = document.createElement("div");
+  actions.className = "line-actions";
+  const place = document.createElement("button");
+  place.type = "button";
+  place.className = "text-btn";
+  place.dataset.action = "place";
+  place.textContent = "Place on plan";
+  place.addEventListener("click", () => {
+    ui.pendingPhoto = { mode: "existing", id: row.dataset.id };
+    ui.tool = "select";
+    ui.armed = null;
+    ui.draft = null;
+    syncChrome();
+    draw();
+    setStatus("Click the plan where this photo belongs.");
+  });
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.className = "text-btn";
+  remove.textContent = "Remove photo";
+  remove.addEventListener("click", () => {
+    remember();
+    doc.photos = doc.photos.filter((item) => item.id !== row.dataset.id);
+    if (ui.selection?.kind === "photo" && ui.selection.id === row.dataset.id) ui.selection = null;
+    saveNow();
+    syncAll();
+    setStatus("Photo removed.");
+  });
+  actions.append(place, remove);
+  row.append(img, caption, meta, actions);
+  row.addEventListener("click", (event) => {
+    if (event.target.closest("input, button")) return;
+    const current = photoById(row.dataset.id);
+    if (current?.target !== "plan") return;
+    ui.selection = { kind: "photo", id: current.id };
+    revealSelection();
+    syncAll();
+  });
+  return row;
+}
+
+function updatePhotoRow(row, photo) {
+  const img = row.querySelector("img");
+  if (img.dataset.src !== photo.dataUrl) {
+    img.src = photo.dataUrl;
+    img.dataset.src = photo.dataUrl;
+  }
+  img.alt = photo.caption || "Project photo";
+  setIfIdle(row.querySelector("input"), photo.caption || "");
+  row.querySelector(".photo-meta").textContent = photoMeta(photo);
+  row.querySelector("[data-action=place]").hidden = photo.target === "plan";
+  row.classList.toggle("is-current", ui.selection?.kind === "photo" && ui.selection.id === photo.id);
+}
+
+function revealSelection() {
+  const sel = ui.selection;
+  if (!sel) return;
+  let x = null;
+  let y = null;
+  if (sel.kind === "symbol") {
+    const sym = symbolById(sel.id);
+    if (sym) {
+      x = sym.x;
+      y = sym.y;
+    }
+  } else if (sel.kind === "photo") {
+    const photo = photoById(sel.id);
+    if (photo?.target === "plan") {
+      x = photo.x;
+      y = photo.y;
+    }
+  } else if (sel.kind === "wall") {
+    const wall = wallById(sel.id);
+    if (wall?.kind === "rect") {
+      x = wall.x + wall.w / 2;
+      y = wall.y + wall.h / 2;
+    } else if (wall?.points?.length) {
+      x = wall.points[0].x;
+      y = wall.points[0].y;
+    }
+  }
+  if (x == null) return;
+  const sx = x * doc.view.zoom + doc.view.panX;
+  const sy = y * doc.view.zoom + doc.view.panY;
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
+  const margin = 48;
+  if (sx < margin || sy < margin || sx > width - margin || sy > height - margin) {
+    doc.view.panX = width / 2 - x * doc.view.zoom;
+    doc.view.panY = height / 2 - y * doc.view.zoom;
+  }
+}
+
+function syncChrome() {
+  syncTools();
+  syncBanner();
+  syncMeta();
+  syncCursor();
+  syncInspector();
+  syncFields();
+}
+
+function syncAll() {
+  syncChrome();
+  syncScope();
+  syncPhotos();
+  syncSummary();
+  draw();
+}
+
+function setTool(tool) {
+  ui.tool = tool;
+  ui.armed = null;
+  ui.draft = null;
+  syncChrome();
+  draw();
+}
+
+function arm(type) {
+  ui.draft = null;
+  ui.tool = "select";
+  ui.armed = ui.armed === type ? null : type;
+  syncChrome();
+  draw();
+  if (ui.armed) setStatus(`Click the plan to place a ${SYMBOLS[type].label.toLowerCase()}.`);
+}
+
+function cancelTransient() {
+  if (ui.draft) {
+    ui.draft = null;
+    setStatus("Canceled the line in progress.");
+  } else if (ui.pendingPhoto) {
+    ui.pendingPhoto = null;
+    setStatus("Photo placement canceled.");
+  } else if (ui.armed) {
+    ui.armed = null;
+    setStatus("Placement canceled.");
+  } else {
+    ui.selection = null;
+  }
+  syncChrome();
+  draw();
+}
+
+function hasContent() {
+  return Boolean(
+    doc.walls.length ||
+      doc.symbols.length ||
+      doc.lines.length ||
+      doc.photos.length ||
+      doc.projectName ||
+      doc.clientName,
+  );
+}
+
+function clearPlan() {
+  remember();
+  const fresh = defaultProject();
+  fresh.view = { ...doc.view };
+  restore(JSON.stringify({
+    projectName: "",
+    clientName: "",
+    jobType: "remodel",
+    sheet: "floor",
+    snap: true,
+    walls: [],
+    symbols: [],
+    lines: [],
+    photos: [],
+  }));
+  doc.view = fresh.view;
+  ui.selection = null;
+  ui.draft = null;
+  ui.armed = null;
+  ui.pendingPhoto = null;
+  saveNow();
+  syncAll();
+  setStatus("Plan cleared.");
+}
+
+function captionFrom(name) {
+  const text = String(name || "Photo")
+    .replace(/\.[a-z0-9]+$/i, "")
+    .replace(/[_-]+/g, " ")
+    .trim();
+  return text || "Photo";
+}
+
+function readImage(file) {
+  return new Promise((resolve, reject) => {
+    if (!file || !file.type.startsWith("image/")) {
+      reject(new Error("Choose an image file."));
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const maxEdge = 1280;
+      const scale = Math.min(1, maxEdge / Math.max(img.width, img.height));
+      const width = Math.max(1, Math.round(img.width * scale));
+      const height = Math.max(1, Math.round(img.height * scale));
+      const surface = document.createElement("canvas");
+      surface.width = width;
+      surface.height = height;
+      const g = surface.getContext("2d");
+      g.fillStyle = "#ffffff";
+      g.fillRect(0, 0, width, height);
+      g.drawImage(img, 0, 0, width, height);
+      URL.revokeObjectURL(url);
+      resolve({
+        dataUrl: surface.toDataURL("image/jpeg", 0.72),
+        width,
+        height,
+        name: file.name || "Photo",
+      });
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("Could not read that image."));
+    };
+    img.src = url;
+  });
+}
+
+function tooManyPhotos() {
+  if (doc.photos.length < 16) return false;
+  setStatus("Sixteen photos is the limit for this browser copy.");
+  return true;
+}
+
+async function commitPendingPhoto(point) {
+  const pending = ui.pendingPhoto;
+  if (!pending) return;
+  if (pending.mode !== "existing" && tooManyPhotos()) return;
+  ui.pendingPhoto = null;
+  if (pending.mode === "existing") {
+    const photo = photoById(pending.id);
+    if (!photo) return;
+    remember();
+    photo.target = "plan";
+    photo.x = point.x;
+    photo.y = point.y;
+    photo.lineId = null;
+    ui.selection = { kind: "photo", id: photo.id };
+  } else {
+    if (tooManyPhotos()) return;
+    remember();
+    const photo = {
+      id: uid("photo"),
+      name: pending.image.name,
+      dataUrl: pending.image.dataUrl,
+      width: pending.image.width,
+      height: pending.image.height,
+      caption: pending.caption,
+      target: "plan",
+      x: point.x,
+      y: point.y,
+      lineId: null,
+    };
+    doc.photos.push(photo);
+    ui.selection = { kind: "photo", id: photo.id };
+  }
+  saveNow();
+  syncAll();
+  setStatus("Photo marked on the plan.");
+}
+
+async function onPlanPhoto(event) {
+  const file = event.target.files?.[0];
+  event.target.value = "";
+  if (!file) return;
+  try {
+    const image = await readImage(file);
+    ui.pendingPhoto = { mode: "new", image, caption: captionFrom(file.name) };
+    ui.tool = "select";
+    ui.armed = null;
+    ui.draft = null;
+    syncChrome();
+    draw();
+    setStatus("Click the plan where this photo belongs.");
+  } catch (error) {
+    setStatus(error.message || "Could not read that image.");
+  }
+}
+
+async function onLinePhoto(event) {
+  const file = event.target.files?.[0];
+  event.target.value = "";
+  const lineId = ui.photoLineId;
+  if (!file || !lineId) return;
+  if (!lineById(lineId)) return;
+  if (tooManyPhotos()) return;
+  try {
+    const image = await readImage(file);
+    remember();
+    doc.photos.push({
+      id: uid("photo"),
+      name: image.name,
+      dataUrl: image.dataUrl,
+      width: image.width,
+      height: image.height,
+      caption: captionFrom(file.name),
+      target: "line",
+      x: null,
+      y: null,
+      lineId,
+    });
+    saveNow();
+    syncAll();
+    setStatus("Photo added to the line.");
+  } catch (error) {
+    setStatus(error.message || "Could not read that image.");
+  }
+}
+
+function buildLibrary() {
+  const root = document.getElementById("library");
+  const groups = [
+    ["trade", "Trade components", "Drag onto the plan, or select one and click the sheet."],
+    ["electrical", "Electrical", "Coordination marks, kept apart from the shop trades."],
+    ["plumbing", "Plumbing", "Coordination marks, kept apart from the shop trades."],
+  ];
+  for (const [group, title, note] of groups) {
+    const heading = document.createElement("p");
+    heading.className = "group-label";
+    heading.textContent = title;
+    const copy = document.createElement("p");
+    copy.className = "group-note";
+    copy.textContent = note;
+    const grid = document.createElement("div");
+    grid.className = "symbol-grid";
+    for (const spec of SYMBOL_LIST.filter((item) => item.group === group)) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "symbol-btn";
+      button.draggable = true;
+      button.dataset.type = spec.type;
+      button.setAttribute("aria-pressed", "false");
+      const icon = document.createElement("canvas");
+      icon.setAttribute("aria-hidden", "true");
+      const label = document.createElement("span");
+      label.textContent = spec.label;
+      button.append(icon, label);
+      paintSymbolIcon(icon, spec.type);
+      button.addEventListener("dragstart", (event) => {
+        button.dataset.dragged = "1";
+        event.dataTransfer.setData("application/x-tsc-symbol", spec.type);
+        event.dataTransfer.setData("text/plain", spec.type);
+        event.dataTransfer.effectAllowed = "copy";
+      });
+      button.addEventListener("dragend", () => {
+        window.setTimeout(() => {
+          button.dataset.dragged = "";
+        }, 0);
+      });
+      button.addEventListener("click", () => {
+        if (button.dataset.dragged) {
+          button.dataset.dragged = "";
+          return;
+        }
+        arm(spec.type);
+      });
+      grid.append(button);
+    }
+    root.append(heading, copy, grid);
+  }
+}
+
+function fillJobTypes() {
+  const select = document.getElementById("jobType");
+  for (const trade of TRADES) {
+    const option = document.createElement("option");
+    option.value = trade.id;
+    option.textContent = trade.label;
+    select.append(option);
+  }
+}
+
+function onKeyDown(event) {
+  if (document.querySelector("dialog[open]")) return;
+  const typing = event.target.closest("input, textarea, select");
+  if (event.key === "Escape") {
+    event.preventDefault();
+    cancelTransient();
+    return;
+  }
+  if (event.code === "Space") {
+    if (typing || event.target.closest("button, a, summary")) return;
+    event.preventDefault();
+    if (!event.repeat) {
+      ui.space = true;
+      syncCursor();
+    }
+    return;
+  }
+  if (typing) return;
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z" && !event.shiftKey) {
+    event.preventDefault();
+    undo();
+    return;
+  }
+  if (event.key === "Delete" || event.key === "Backspace") {
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    event.preventDefault();
+    deleteSelection();
+    return;
+  }
+  if (event.key === "Enter") {
+    if (event.target.closest("button, a")) return;
+    if (ui.draft?.kind === "poly") {
+      event.preventDefault();
+      finishWall();
+    }
+    return;
+  }
+  if (event.key === "[") {
+    rotateSelection(-90);
+    return;
+  }
+  if (event.key === "]") {
+    rotateSelection(90);
+    return;
+  }
+  if (event.metaKey || event.ctrlKey || event.altKey) return;
+  const key = event.key.toLowerCase();
+  if (key === "v" || key === "1") setTool("select");
+  else if (key === "w" || key === "2") setTool("wall");
+  else if (key === "r" || key === "3") setTool("room");
+  else if (key === "h" || key === "4") setTool("pan");
+  else if (key === "f") fitView();
+}
+
+function onKeyUp(event) {
+  if (event.code === "Space") {
+    ui.space = false;
+    syncCursor();
+  }
+}
+
+async function onExport() {
+  const button = document.getElementById("exportBtn");
+  button.disabled = true;
+  setStatus("Building the PDF…");
+  try {
+    const filename = await exportQuotePdf(doc);
+    setStatus(`Saved ${filename}.`);
+  } catch (error) {
+    setStatus(error.message || "Could not build the PDF.");
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function openGrok() {
+  const context = buildQuoteContext(doc);
+  const draft = placeholderDraft(context);
+  document.getElementById("grokRequest").textContent = JSON.stringify(context, null, 2);
+  document.getElementById("grokDraft").textContent = JSON.stringify(draft, null, 2);
+  document.getElementById("grokDialog").showModal();
+}
+
+function bind() {
+  for (const button of document.querySelectorAll("[data-tool]")) {
+    button.addEventListener("click", () => setTool(button.dataset.tool));
+  }
+  document.getElementById("snapBtn").addEventListener("click", () => {
+    doc.snap = !doc.snap;
+    scheduleSave();
+    syncMeta();
+  });
+  document.getElementById("fitBtn").addEventListener("click", fitView);
+  document.getElementById("zoomOut").addEventListener("click", () => zoomBy(1 / 1.15));
+  document.getElementById("zoomIn").addEventListener("click", () => zoomBy(1.15));
+  document.getElementById("bannerDone").addEventListener("click", finishWall);
+  document.getElementById("bannerCancel").addEventListener("click", cancelTransient);
+  document.getElementById("projectName").addEventListener("input", (event) => {
+    doc.projectName = event.target.value;
+    scheduleSave();
+  });
+  document.getElementById("clientName").addEventListener("input", (event) => {
+    doc.clientName = event.target.value;
+    scheduleSave();
+  });
+  document.getElementById("jobType").addEventListener("change", (event) => {
+    doc.jobType = event.target.value;
+    for (const line of doc.lines) {
+      if (line.sourceKind === "wall" && !line.touched && !line.detached) line.trade = doc.jobType;
+    }
+    scheduleSave();
+    syncScope();
+    syncSummary();
+  });
+  document.getElementById("sheet").addEventListener("change", (event) => {
+    doc.sheet = event.target.value;
+    scheduleSave();
+    syncSummary();
+  });
+  document.getElementById("addLine").addEventListener("click", () => {
+    remember();
+    const line = baseLine({
+      trade: doc.jobType,
+      description: "Additional work",
+      qty: 1,
+      unit: "ea",
+      notes: "",
+      kind: "trade",
+    });
+    doc.lines.push(line);
+    ui.focusLineId = line.id;
+    saveNow();
+    syncAll();
+  });
+  document.getElementById("addPlanPhoto").addEventListener("click", () => {
+    document.getElementById("planPhotoInput").click();
+  });
+  document.getElementById("planPhotoInput").addEventListener("change", onPlanPhoto);
+  document.getElementById("linePhotoInput").addEventListener("change", onLinePhoto);
+  document.getElementById("clearBtn").addEventListener("click", () => {
+    if (!hasContent()) {
+      clearPlan();
+      return;
+    }
+    document.getElementById("clearDialog").showModal();
+  });
+  document.getElementById("clearDialog").addEventListener("close", () => {
+    if (document.getElementById("clearDialog").returnValue === "clear") clearPlan();
+  });
+  document.getElementById("grokBtn").addEventListener("click", openGrok);
+  document.getElementById("exportBtn").addEventListener("click", onExport);
+
+  canvas.addEventListener("pointerdown", onPointerDown);
+  canvas.addEventListener("pointermove", onPointerMove);
+  canvas.addEventListener("pointerup", onPointerUp);
+  canvas.addEventListener("pointercancel", onPointerUp);
+  canvas.addEventListener("wheel", onWheel, { passive: false });
+  canvas.addEventListener("dragover", (event) => {
+    event.preventDefault();
+    stage.classList.add("is-drop");
+  });
+  canvas.addEventListener("dragleave", () => stage.classList.remove("is-drop"));
+  canvas.addEventListener("drop", onDrop);
+  window.addEventListener("keydown", onKeyDown);
+  window.addEventListener("keyup", onKeyUp);
+  window.addEventListener("pagehide", saveNow);
+}
+
+async function onDrop(event) {
+  event.preventDefault();
+  stage.classList.remove("is-drop");
+  const point = snapPoint(eventToWorld(event), doc.snap);
+  const file = [...(event.dataTransfer.files || [])].find((item) => item.type.startsWith("image/"));
+  if (file) {
+    if (tooManyPhotos()) return;
+    try {
+      const image = await readImage(file);
+      remember();
+      const photo = {
+        id: uid("photo"),
+        name: image.name,
+        dataUrl: image.dataUrl,
+        width: image.width,
+        height: image.height,
+        caption: captionFrom(file.name),
+        target: "plan",
+        x: point.x,
+        y: point.y,
+        lineId: null,
+      };
+      doc.photos.push(photo);
+      ui.selection = { kind: "photo", id: photo.id };
+      saveNow();
+      syncAll();
+      setStatus("Photo marked on the plan.");
+    } catch (error) {
+      setStatus(error.message || "Could not read that image.");
+    }
+    return;
+  }
+  const type = event.dataTransfer.getData("application/x-tsc-symbol") || event.dataTransfer.getData("text/plain");
+  if (SYMBOLS[type]) placeSymbol(type, point);
+}
+
+buildLibrary();
+fillJobTypes();
+bind();
+new ResizeObserver(() => resizeCanvas()).observe(stage);
+resizeCanvas();
+syncAll();
+document.fonts?.ready.then(() => draw());
+setStatus("Draw a wall, or drag a mark onto the sheet.");
