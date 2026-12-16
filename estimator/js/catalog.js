@@ -384,7 +384,7 @@ export const FLOOR_MATERIALS = [
     style: "Picture frame",
     brand: "Cedar",
     kinds: ["On grade", "Raised", "With stairs"],
-    styles: ["Picture frame", "Straight lay"],
+    styles: ["Picture frame", "Straight lay", "Herringbone"],
     brands: ["Cedar", "Pressure-treated", "Composite"],
   },
   {
@@ -429,9 +429,161 @@ export function floorMaterial(id) {
   return FLOOR_MATERIALS.find((item) => item.id === id) || FLOOR_MATERIALS[0];
 }
 
+function spanLength(mark) {
+  if (!mark?.a || !mark?.b) return 0;
+  return Math.hypot(mark.b.x - mark.a.x, mark.b.y - mark.a.y);
+}
+
+export function beamTemplate(beam) {
+  const length = roundQty(spanLength(beam));
+  return {
+    trade: "remodel",
+    description: `Beam, ${formatFeet(length)}`,
+    qty: length,
+    unit: "lf",
+    notes: "One beam on the plan.",
+    symbolType: null,
+    kind: "trade",
+  };
+}
+
+export function boardTemplate(board) {
+  const length = roundQty(spanLength(board));
+  const splitter = board?.kind === "splitter";
+  return {
+    trade: "decking",
+    description: splitter ? `Splitter board, ${formatFeet(length)}` : `Decking board, ${formatFeet(length)}`,
+    qty: length,
+    unit: "lf",
+    notes: splitter ? "Breaker board. The deck span is split along it." : "One board in the deck area.",
+    symbolType: null,
+    kind: "trade",
+  };
+}
+
+export function stairTemplate(stair) {
+  const length = spanLength(stair);
+  const tread = 10 / 12;
+  const treads = Math.max(1, Math.round(length / tread));
+  const width = stair?.width || 3;
+  return {
+    trade: "remodel",
+    description: `Straight stair, ${treads} treads, ${formatFeet(width)} wide`,
+    qty: 1,
+    unit: "ea",
+    notes: `${formatFeet(roundQty(length))} run. Treads are about 10 inches.`,
+    symbolType: null,
+    kind: "trade",
+  };
+}
+
+export function framingTemplate(frame, floor) {
+  const area = floor ? roundQty(polygonArea(floor.points)) : 0;
+  const inches = frame?.inches || 16;
+  return {
+    trade: "decking",
+    description: `Deck joist framing, ${inches} in. on center`,
+    qty: area,
+    unit: "sf",
+    notes: "Joists are one layout under the deck, not separate pieces.",
+    symbolType: null,
+    kind: "trade",
+  };
+}
+
+export function railingTemplate(rail) {
+  const length = roundQty(spanLength(rail));
+  return {
+    trade: "decking",
+    description: `Deck railing, ${formatFeet(length)}`,
+    qty: length,
+    unit: "lf",
+    notes: "Guard along the deck.",
+    symbolType: null,
+    kind: "trade",
+  };
+}
+
+/**
+ * Icon tools and the options panel each one opens.
+ * Add a panel, or an option inside a panel, when a new tool is ready.
+ * `tool` draws. `choices` only change a setting. `floor` and `style` start a floor outline.
+ */
+export function toolPanels() {
+  return [
+    {
+      id: "decking",
+      label: "Decking",
+      options: [
+        { id: "splitter", label: "Splitter board", tool: "deck-board" },
+        {
+          id: "board-size",
+          label: "Board size",
+          choices: [
+            { id: "4", label: "4 inch board", inches: 4 },
+            { id: "6", label: "6 inch board", inches: 6 },
+            { id: "8", label: "8 inch board", inches: 8 },
+          ],
+        },
+        {
+          id: "orientation",
+          label: "Board orientation",
+          choices: [
+            { id: "along", label: "Boards along the edge", across: false },
+            { id: "across", label: "Boards across the edge", across: true },
+          ],
+        },
+        { id: "one-board", label: "Individual board", tool: "deck-one" },
+        { id: "herringbone", label: "Herringbone", tool: "floor", floor: "deck", style: "Herringbone" },
+      ],
+    },
+    {
+      id: "stairs",
+      label: "Stairs",
+      options: [
+        { id: "straight", label: "Straight run", tool: "stairs" },
+        {
+          id: "stair-width",
+          label: "Stair width",
+          choices: [
+            { id: "3", label: "3 foot width", width: 3 },
+            { id: "4", label: "4 foot width", width: 4 },
+          ],
+        },
+      ],
+    },
+    {
+      id: "beam",
+      label: "Beam",
+      options: [{ id: "beam", label: "Place beam", tool: "beam" }],
+    },
+    {
+      id: "framing",
+      label: "Framing",
+      options: [
+        { id: "joists", label: "Joist layout", tool: "framing" },
+        {
+          id: "spacing",
+          label: "Joist spacing",
+          choices: [
+            { id: "16", label: "16 inch spacing", inches: 16 },
+            { id: "12", label: "12 inch spacing", inches: 12 },
+          ],
+        },
+      ],
+    },
+    {
+      id: "railing",
+      label: "Railing",
+      options: [{ id: "railing", label: "Deck railing", tool: "railing" }],
+    },
+  ];
+}
+
 /**
  * Toolbar families. Add an item, or a family, here when a new tool type is ready.
  * Doors, windows, and cabinets still live in the library until they get a family of their own.
+ * Icon tools with option panels live in toolPanels().
  */
 export function planToolFamilies() {
   return [

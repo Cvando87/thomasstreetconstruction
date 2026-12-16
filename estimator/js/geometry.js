@@ -607,6 +607,10 @@ export function contentBounds(doc, pad = 2) {
   for (const floor of doc.floors || []) {
     for (const point of floor.points || []) add(point.x, point.y);
   }
+  for (const mark of [...(doc.beams || []), ...(doc.boards || []), ...(doc.stairs || []), ...(doc.railings || [])]) {
+    add(mark.a?.x, mark.a?.y);
+    add(mark.b?.x, mark.b?.y);
+  }
   for (const photo of doc.photos || []) {
     if (photo.target === "plan") add(photo.x, photo.y);
   }
@@ -781,6 +785,57 @@ export function snapSymbolPose(sym, free, { walls, symbols, grid, mount, selfId 
     rot: Math.round((((pose.rot % 360) + 360) % 360) * 1000) / 1000,
     snapped: pose.snapped,
     symbolType: pose.symbolType || null,
+  };
+}
+
+function cutHit(p, q, a, b) {
+  const rx = q.x - p.x;
+  const ry = q.y - p.y;
+  const sx = b.x - a.x;
+  const sy = b.y - a.y;
+  const denom = rx * sy - ry * sx;
+  if (Math.abs(denom) < 1e-9) return null;
+  const t = ((a.x - p.x) * sy - (a.y - p.y) * sx) / denom;
+  const u = ((a.x - p.x) * ry - (a.y - p.y) * rx) / denom;
+  if (t <= 1e-4 || t >= 1 - 1e-4 || u < -1e-4 || u > 1 + 1e-4) return null;
+  return { t, u, x: p.x + t * rx, y: p.y + t * ry };
+}
+
+/** Split a simple polygon with a segment that crosses it. Returns null when the segment does not span the shape. */
+export function splitPolygon(points, a, b) {
+  if (!points || points.length < 3 || !a || !b) return null;
+  const hits = [];
+  const n = points.length;
+  for (let i = 0; i < n; i += 1) {
+    const hit = cutHit(points[i], points[(i + 1) % n], a, b);
+    if (!hit) continue;
+    if (hits.some((other) => Math.hypot(other.x - hit.x, other.y - hit.y) < 0.05)) continue;
+    hits.push({ i, ...hit });
+  }
+  if (hits.length < 2) return null;
+  hits.sort((left, right) => left.u - right.u);
+  const enter = hits[0];
+  const exit = hits[hits.length - 1];
+  if (enter.i === exit.i) return null;
+  const walk = (fromEdge, toEdge, start, end) => {
+    const poly = [{ x: start.x, y: start.y }];
+    let index = (fromEdge + 1) % n;
+    let guard = 0;
+    while (index !== (toEdge + 1) % n && guard < n + 1) {
+      poly.push({ x: points[index].x, y: points[index].y });
+      index = (index + 1) % n;
+      guard += 1;
+    }
+    poly.push({ x: end.x, y: end.y });
+    return poly;
+  };
+  const first = walk(enter.i, exit.i, enter, exit);
+  const second = walk(exit.i, enter.i, exit, enter);
+  if (polygonArea(first) < 0.5 || polygonArea(second) < 0.5) return null;
+  return {
+    parts: [first, second],
+    a: { x: enter.x, y: enter.y },
+    b: { x: exit.x, y: exit.y },
   };
 }
 

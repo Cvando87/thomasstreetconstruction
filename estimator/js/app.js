@@ -3,10 +3,16 @@ import {
   SYMBOL_LIST,
   SYMBOLS,
   TRADES,
+  beamTemplate,
+  boardTemplate,
   floorDefaults,
   floorMaterial,
   floorTemplate,
+  framingTemplate,
   planToolFamilies,
+  railingTemplate,
+  stairTemplate,
+  toolPanels,
   kindDepth,
   markDefaults,
   symbolTemplate,
@@ -17,6 +23,7 @@ import {
   billableWallLength,
   clamp,
   dist,
+  distToSegment,
   formatFeet,
   frameView,
   floorRotateHandle,
@@ -29,6 +36,7 @@ import {
   polygonArea,
   polygonCentroid,
   pointInPolygon,
+  splitPolygon,
   resizeSymbol,
   rotatePoints,
   roundQty,
@@ -64,9 +72,16 @@ const ui = {
   snapLabel: "",
   wallRole: "exterior",
   floorMaterial: "deck",
+  deckStyle: null,
+  boardInches: 6,
+  boardAcross: false,
+  stairWidth: 3,
+  joistInches: 16,
   sideTab: "quote",
   openFamily: null,
   openMenu: null,
+  openPanel: null,
+  openChoice: null,
 };
 const past = [];
 const scopeRows = new Map();
@@ -94,6 +109,11 @@ function defaultProject() {
     symbols: [],
     lines: [],
     photos: [],
+    beams: [],
+    boards: [],
+    stairs: [],
+    railings: [],
+    framing: [],
   };
 }
 
@@ -126,7 +146,42 @@ function normalize(raw) {
   project.symbols = Array.isArray(raw.symbols) ? raw.symbols.map(cleanSymbol).filter(Boolean) : [];
   project.lines = Array.isArray(raw.lines) ? raw.lines.filter((line) => line && line.id).map(cleanLine) : [];
   project.photos = Array.isArray(raw.photos) ? raw.photos.filter(validPhoto) : [];
+  project.beams = Array.isArray(raw.beams) ? raw.beams.map(cleanSpan).filter(Boolean) : [];
+  project.boards = Array.isArray(raw.boards) ? raw.boards.map(cleanBoard).filter(Boolean) : [];
+  project.stairs = Array.isArray(raw.stairs) ? raw.stairs.map(cleanStair).filter(Boolean) : [];
+  project.railings = Array.isArray(raw.railings) ? raw.railings.map(cleanSpan).filter(Boolean) : [];
+  project.framing = Array.isArray(raw.framing) ? raw.framing.map(cleanFrame).filter(Boolean) : [];
   return project;
+}
+
+function cleanPoint(point) {
+  if (!Number.isFinite(point?.x) || !Number.isFinite(point?.y)) return null;
+  return { x: point.x, y: point.y };
+}
+
+function cleanSpan(mark) {
+  const a = cleanPoint(mark?.a);
+  const b = cleanPoint(mark?.b);
+  if (!mark?.id || !a || !b) return null;
+  return { id: String(mark.id), a, b };
+}
+
+function cleanBoard(mark) {
+  const span = cleanSpan(mark);
+  if (!span) return null;
+  const inches = [4, 6, 8].includes(mark.inches) ? mark.inches : 6;
+  return { ...span, kind: mark.kind === "splitter" ? "splitter" : "single", inches, floorId: mark.floorId ? String(mark.floorId) : null };
+}
+
+function cleanStair(mark) {
+  const span = cleanSpan(mark);
+  if (!span) return null;
+  return { ...span, width: mark.width === 4 ? 4 : 3 };
+}
+
+function cleanFrame(mark) {
+  if (!mark?.id || !mark.floorId) return null;
+  return { id: String(mark.id), floorId: String(mark.floorId), inches: mark.inches === 12 ? 12 : 16 };
 }
 
 function validWall(wall) {
@@ -171,6 +226,8 @@ function cleanFloor(floor) {
     style: material.styles.includes(floor.style) ? floor.style : defaults.style,
     variant: material.kinds.includes(floor.variant) ? floor.variant : defaults.variant,
     brand: typeof floor.brand === "string" ? floor.brand : defaults.brand,
+    boardInches: [4, 6, 8].includes(floor.boardInches) ? floor.boardInches : 6,
+    boardAcross: Boolean(floor.boardAcross),
   };
 }
 
@@ -260,6 +317,11 @@ function snapshot() {
     symbols: doc.symbols,
     lines: doc.lines,
     photos: doc.photos,
+    beams: doc.beams,
+    boards: doc.boards,
+    stairs: doc.stairs,
+    railings: doc.railings,
+    framing: doc.framing,
   });
 }
 
@@ -280,6 +342,11 @@ function restore(raw) {
   doc.symbols = data.symbols || [];
   doc.lines = data.lines || [];
   doc.photos = data.photos || [];
+  doc.beams = data.beams || [];
+  doc.boards = data.boards || [];
+  doc.stairs = data.stairs || [];
+  doc.railings = data.railings || [];
+  doc.framing = data.framing || [];
 }
 
 function undo() {
@@ -377,6 +444,51 @@ function syncDerivedQty() {
         line.style = next.style;
         line.variant = next.variant;
         line.brand = next.brand;
+      }
+    } else if (line.sourceKind === "beam") {
+      const beam = doc.beams.find((item) => item.id === line.sourceId);
+      if (!beam) continue;
+      const next = beamTemplate(beam);
+      if (!line.qtyLocked) line.qty = next.qty;
+      if (!line.wordingLocked) {
+        line.description = next.description;
+        line.notes = next.notes;
+      }
+    } else if (line.sourceKind === "board") {
+      const board = doc.boards.find((item) => item.id === line.sourceId);
+      if (!board) continue;
+      const next = boardTemplate(board);
+      if (!line.qtyLocked) line.qty = next.qty;
+      if (!line.wordingLocked) {
+        line.description = next.description;
+        line.notes = next.notes;
+      }
+    } else if (line.sourceKind === "stair") {
+      const stair = doc.stairs.find((item) => item.id === line.sourceId);
+      if (!stair) continue;
+      const next = stairTemplate(stair);
+      if (!line.qtyLocked) line.qty = next.qty;
+      if (!line.wordingLocked) {
+        line.description = next.description;
+        line.notes = next.notes;
+      }
+    } else if (line.sourceKind === "framing") {
+      const frame = doc.framing.find((item) => item.id === line.sourceId);
+      if (!frame) continue;
+      const next = framingTemplate(frame, floorById(frame.floorId));
+      if (!line.qtyLocked) line.qty = next.qty;
+      if (!line.wordingLocked) {
+        line.description = next.description;
+        line.notes = next.notes;
+      }
+    } else if (line.sourceKind === "railing") {
+      const rail = doc.railings.find((item) => item.id === line.sourceId);
+      if (!rail) continue;
+      const next = railingTemplate(rail);
+      if (!line.qtyLocked) line.qty = next.qty;
+      if (!line.wordingLocked) {
+        line.description = next.description;
+        line.notes = next.notes;
       }
     }
   }
@@ -584,13 +696,204 @@ function finishFloor() {
     setStatus("A floor needs a closed outline with some area.");
     return;
   }
-  const defaults = floorDefaults(draft.material || ui.floorMaterial);
+  const material = draft.material || ui.floorMaterial;
+  const defaults = floorDefaults(material);
+  if (material === "deck") {
+    defaults.boardInches = ui.boardInches;
+    defaults.boardAcross = ui.boardAcross;
+    if (ui.deckStyle) defaults.style = ui.deckStyle;
+  }
+  ui.deckStyle = null;
   addFloor({
     id: uid("floor"),
-    material: draft.material || ui.floorMaterial,
+    material,
     points,
     ...defaults,
   });
+}
+
+function pushMark(listName, mark, template, sourceKind, status) {
+  remember();
+  doc[listName].push(mark);
+  const line = baseLine({ ...template, sourceKind, sourceId: mark.id });
+  doc.lines.push(line);
+  ui.selection = { kind: sourceKind === "board" ? "board" : sourceKind, id: mark.id };
+  ui.focusLineId = line.id;
+  ui.draft = null;
+  saveNow();
+  syncAll();
+  setStatus(status);
+}
+
+function twoPointDraft(kind, point) {
+  point = snapPoint(point, doc.snap);
+  if (!ui.draft || ui.draft.kind !== kind) {
+    ui.draft = { kind, a: point, cursor: point };
+    syncChrome();
+    draw();
+    return null;
+  }
+  const start = ui.draft.a;
+  ui.draft = null;
+  if (dist(start, point) < 0.5) {
+    syncChrome();
+    draw();
+    setStatus("That run is too short.");
+    return null;
+  }
+  return { a: start, b: point };
+}
+
+function deckUnder(point) {
+  for (let i = doc.floors.length - 1; i >= 0; i -= 1) {
+    const floor = doc.floors[i];
+    if (floor.material === "deck" && pointInPolygon(point, floor.points)) return floor;
+  }
+  return null;
+}
+
+function placeSplitter(point) {
+  const span = twoPointDraft("deck-board", point);
+  if (!span) return;
+  let cut = null;
+  let floor = null;
+  for (let i = doc.floors.length - 1; i >= 0; i -= 1) {
+    const candidate = doc.floors[i];
+    if (candidate.material !== "deck") continue;
+    const next = splitPolygon(candidate.points, span.a, span.b);
+    if (next) {
+      floor = candidate;
+      cut = next;
+      break;
+    }
+  }
+  if (!cut || !floor) {
+    syncChrome();
+    draw();
+    setStatus("Lay the splitter across a deck.");
+    return;
+  }
+  remember();
+  floor.points = cut.parts[0];
+  unlockFloor(floor);
+  const other = {
+    id: uid("floor"),
+    material: floor.material,
+    points: cut.parts[1],
+    style: floor.style,
+    variant: floor.variant,
+    brand: floor.brand,
+    boardInches: floor.boardInches,
+    boardAcross: floor.boardAcross,
+  };
+  doc.floors.push(other);
+  doc.lines.push(baseLine({ ...floorTemplate(other), sourceKind: "floor", sourceId: other.id }));
+  const board = {
+    id: uid("board"),
+    kind: "splitter",
+    a: cut.a,
+    b: cut.b,
+    inches: ui.boardInches,
+    floorId: floor.id,
+  };
+  doc.boards.push(board);
+  doc.lines.push(baseLine({ ...boardTemplate(board), sourceKind: "board", sourceId: board.id }));
+  syncDerivedQty();
+  ui.selection = { kind: "board", id: board.id };
+  ui.draft = null;
+  saveNow();
+  syncAll();
+  setStatus("Splitter laid. The deck span is now two sections.");
+}
+
+function placeOneBoard(point) {
+  const span = twoPointDraft("deck-one", point);
+  if (!span) return;
+  const deck = deckUnder(span.a);
+  if (!deck || !pointInPolygon(span.b, deck.points)) {
+    syncChrome();
+    draw();
+    setStatus("Lay the board inside the deck.");
+    return;
+  }
+  const board = { id: uid("board"), kind: "single", a: span.a, b: span.b, inches: ui.boardInches, floorId: deck.id };
+  pushMark("boards", board, boardTemplate(board), "board", "Board placed in the deck.");
+}
+
+function placeBeam(point) {
+  const span = twoPointDraft("beam", point);
+  if (!span) return;
+  const beam = { id: uid("beam"), ...span };
+  pushMark("beams", beam, beamTemplate(beam), "beam", "Beam added to the scope.");
+}
+
+function placeStair(point) {
+  const span = twoPointDraft("stairs", point);
+  if (!span) return;
+  const stair = { id: uid("stair"), ...span, width: ui.stairWidth };
+  pushMark("stairs", stair, stairTemplate(stair), "stair", "Straight stair added to the scope.");
+}
+
+function placeRailing(point) {
+  const span = twoPointDraft("railing", point);
+  if (!span) return;
+  const rail = { id: uid("rail"), ...span };
+  pushMark("railings", rail, railingTemplate(rail), "railing", "Railing added to the scope.");
+}
+
+function placeFraming(point) {
+  const snapped = snapPoint(point, doc.snap);
+  const deck = deckUnder(snapped);
+  if (!deck) {
+    setStatus("Click a deck to show the joists under it.");
+    return;
+  }
+  if (doc.framing.some((frame) => frame.floorId === deck.id)) {
+    setStatus("That deck already has one joist layout.");
+    return;
+  }
+  const frame = { id: uid("frame"), floorId: deck.id, inches: ui.joistInches };
+  pushMark("framing", frame, framingTemplate(frame, deck), "framing", "Joists shown as one layout under the deck.");
+}
+
+function deckTargets() {
+  if (ui.selection?.kind === "floor") {
+    const floor = floorById(ui.selection.id);
+    if (floor?.material === "deck") return [floor];
+  }
+  const decks = doc.floors.filter((floor) => floor.material === "deck");
+  return decks.length ? decks : [];
+}
+
+function applyBoardSetting(choice) {
+  remember();
+  if (choice.inches) ui.boardInches = choice.inches;
+  if (typeof choice.across === "boolean") ui.boardAcross = choice.across;
+  const targets = deckTargets();
+  for (const floor of targets) {
+    if (choice.inches) floor.boardInches = choice.inches;
+    if (typeof choice.across === "boolean") floor.boardAcross = choice.across;
+    unlockFloor(floor);
+  }
+  saveNow();
+  syncAll();
+  if (choice.inches) setStatus(`Board size is ${choice.inches} inches.`);
+  else setStatus(choice.across ? "Boards run across the first edge." : "Boards run along the first edge.");
+}
+
+function applyStairWidth(choice) {
+  ui.stairWidth = choice.width === 4 ? 4 : 3;
+  setStatus(`Straight stairs will be ${ui.stairWidth} feet wide.`);
+}
+
+function applyJoistSpacing(choice) {
+  remember();
+  ui.joistInches = choice.inches === 12 ? 12 : 16;
+  for (const frame of doc.framing) frame.inches = ui.joistInches;
+  syncDerivedQty();
+  saveNow();
+  syncAll();
+  setStatus(`Joists are ${ui.joistInches} inches on center.`);
 }
 
 function floorRect(material, center) {
@@ -642,12 +945,24 @@ function deleteSelection() {
     else setStatus("Mark removed.");
   } else if (sel.kind === "floor") {
     const line = doc.lines.find((item) => item.sourceKind === "floor" && item.sourceId === sel.id && !item.detached);
+    const frames = doc.framing.filter((frame) => frame.floorId === sel.id);
     doc.floors = doc.floors.filter((floor) => floor.id !== sel.id);
+    doc.framing = doc.framing.filter((frame) => frame.floorId !== sel.id);
     if (line) releaseLine(line);
-    else setStatus("Floor removed.");
+    for (const frame of frames) {
+      const frameLine = doc.lines.find((item) => item.sourceKind === "framing" && item.sourceId === frame.id && !item.detached);
+      if (frameLine) releaseLine(frameLine);
+    }
+    if (!line && !frames.length) setStatus("Floor removed.");
   } else if (sel.kind === "symbol") {
     const line = doc.lines.find((item) => item.sourceKind === "symbol" && item.sourceId === sel.id && !item.detached);
     doc.symbols = doc.symbols.filter((sym) => sym.id !== sel.id);
+    if (line) releaseLine(line);
+    else setStatus("Mark removed.");
+  } else if (sel.kind === "beam" || sel.kind === "board" || sel.kind === "stair" || sel.kind === "railing" || sel.kind === "framing") {
+    const listName = sel.kind === "stair" ? "stairs" : sel.kind === "beam" ? "beams" : sel.kind === "board" ? "boards" : sel.kind === "railing" ? "railings" : "framing";
+    const line = doc.lines.find((item) => item.sourceKind === sel.kind && item.sourceId === sel.id && !item.detached);
+    doc[listName] = doc[listName].filter((item) => item.id !== sel.id);
     if (line) releaseLine(line);
     else setStatus("Mark removed.");
   }
@@ -691,6 +1006,17 @@ function hitTest(world) {
       return { kind: "photo", id: photo.id };
     }
   }
+  const spanHit = (list, kind) => {
+    for (let i = list.length - 1; i >= 0; i -= 1) {
+      const mark = list[i];
+      if (mark.a && mark.b && distToSegment(world, mark.a, mark.b) <= Math.max(0.45, 12 / zoom)) {
+        return { kind, id: mark.id };
+      }
+    }
+    return null;
+  };
+  const span = spanHit(doc.stairs, "stair") || spanHit(doc.beams, "beam") || spanHit(doc.railings, "railing") || spanHit(doc.boards, "board");
+  if (span) return span;
   for (let i = doc.symbols.length - 1; i >= 0; i -= 1) {
     if (hitSymbol(doc.symbols[i], world.x, world.y, zoom)) {
       return { kind: "symbol", id: doc.symbols[i].id };
@@ -741,6 +1067,11 @@ function beginPan(event, origin) {
   syncCursor();
 }
 
+function spanByKind(kind, id) {
+  const list = kind === "beam" ? doc.beams : kind === "board" ? doc.boards : kind === "stair" ? doc.stairs : kind === "railing" ? doc.railings : null;
+  return list?.find((item) => item.id === id) || null;
+}
+
 function beginDrag(event, hit, mode) {
   const item =
     hit.kind === "symbol"
@@ -749,7 +1080,7 @@ function beginDrag(event, hit, mode) {
         ? wallById(hit.id)
         : hit.kind === "floor"
           ? floorById(hit.id)
-          : photoById(hit.id);
+          : spanByKind(hit.kind, hit.id) || photoById(hit.id);
   if (!item) return;
   ui.drag = {
     mode,
@@ -846,6 +1177,12 @@ function applyDrag(world) {
       snapInteriorWall(wall, doc.walls, doc.snap);
       ui.snapLabel = "Snapped to the exterior wall.";
     }
+  } else if (drag.kind === "beam" || drag.kind === "board" || drag.kind === "stair" || drag.kind === "railing") {
+    const mark = spanByKind(drag.kind, drag.id);
+    if (!mark || !drag.origin.a) return;
+    mark.a = { x: snapValue(drag.origin.a.x + dx, doc.snap), y: snapValue(drag.origin.a.y + dy, doc.snap) };
+    mark.b = { x: snapValue(drag.origin.b.x + dx, doc.snap), y: snapValue(drag.origin.b.y + dy, doc.snap) };
+    syncDerivedQty();
   }
 }
 
@@ -879,7 +1216,7 @@ function onPointerDown(event) {
   const world = eventToWorld(event);
   ui.gesture = { x: event.clientX, y: event.clientY, pointerId: event.pointerId, world };
 
-  const placing = ui.pendingPhoto || ui.armed || ui.tool === "wall" || ui.tool === "room" || ui.tool === "floor";
+  const placing = ui.pendingPhoto || ui.armed || ui.tool === "wall" || ui.tool === "room" || ui.tool === "floor" || ui.tool === "deck-board" || ui.tool === "deck-one" || ui.tool === "beam" || ui.tool === "stairs" || ui.tool === "railing" || ui.tool === "framing";
   if (placing) return;
 
   if (ui.selection?.kind === "symbol") {
@@ -1003,6 +1340,30 @@ function onPointerUp(event) {
     addFloorPoint(point);
     return;
   }
+  if (ui.tool === "deck-board") {
+    placeSplitter(point);
+    return;
+  }
+  if (ui.tool === "deck-one") {
+    placeOneBoard(point);
+    return;
+  }
+  if (ui.tool === "beam") {
+    placeBeam(point);
+    return;
+  }
+  if (ui.tool === "stairs") {
+    placeStair(point);
+    return;
+  }
+  if (ui.tool === "railing") {
+    placeRailing(point);
+    return;
+  }
+  if (ui.tool === "framing") {
+    placeFraming(point);
+    return;
+  }
   if (gesture.empty) {
     ui.selection = null;
     syncAll();
@@ -1097,6 +1458,12 @@ function hintText() {
     const label = floorMaterial(ui.floorMaterial).label.toLowerCase();
     return ui.draft ? `Click the next corner of the ${label}. Enter closes it.` : `Click to start a ${label} outline.`;
   }
+  if (ui.tool === "deck-board") return ui.draft ? "Click the other side of the deck." : "Click one side of the deck. The board splits the span.";
+  if (ui.tool === "deck-one") return ui.draft ? "Click the other end of the board, inside the deck." : "Click the first end of a board inside the deck.";
+  if (ui.tool === "beam") return ui.draft ? "Click the other end of the beam." : "Click the first end of a beam.";
+  if (ui.tool === "stairs") return ui.draft ? "Click the bottom of the run." : "Click the top of a straight stair run.";
+  if (ui.tool === "railing") return ui.draft ? "Click the other end of the railing." : "Click the first end of a railing.";
+  if (ui.tool === "framing") return "Click a deck. Joists show as one layout.";
   if (ui.tool === "pan") return "Drag the sheet. The wheel zooms.";
   if (ui.selection?.kind === "floor") return "Drag a corner or a side to change the area. The circle turns it.";
   if (ui.selection?.kind === "symbol") return "Drag a corner, a side, or the circle. Drag the middle to move it.";
@@ -1110,6 +1477,11 @@ function selectionName() {
   if (sel.kind === "symbol") return SYMBOLS[symbolById(sel.id)?.type]?.label || "Mark";
   if (sel.kind === "wall") return wallById(sel.id)?.role === "interior" ? "Interior wall" : "Exterior wall";
   if (sel.kind === "photo") return "Photo";
+  if (sel.kind === "beam") return "Beam";
+  if (sel.kind === "board") return "Decking board";
+  if (sel.kind === "stair") return "Stairs";
+  if (sel.kind === "railing") return "Railing";
+  if (sel.kind === "framing") return "Joist layout";
   return "Selected";
 }
 
@@ -1154,7 +1526,7 @@ function syncCursor() {
   if (ui.pan) canvas.style.cursor = "grabbing";
   else if (ui.drag) canvas.style.cursor = "grabbing";
   else if (ui.space || ui.tool === "pan") canvas.style.cursor = "grab";
-  else if (ui.pendingPhoto || ui.armed || ui.tool === "wall" || ui.tool === "room" || ui.tool === "floor") canvas.style.cursor = "crosshair";
+  else if (ui.pendingPhoto || ui.armed || ui.tool === "wall" || ui.tool === "room" || ui.tool === "floor" || ui.tool === "deck-board" || ui.tool === "deck-one" || ui.tool === "beam" || ui.tool === "stairs" || ui.tool === "railing" || ui.tool === "framing") canvas.style.cursor = "crosshair";
   else canvas.style.cursor = "default";
 }
 
@@ -1163,13 +1535,18 @@ function toolItemOn(item) {
   if (item.action) return false;
   if (ui.armed) return false;
   if (item.tool === "wall") return ui.tool === "wall" && ui.wallRole === item.wallRole;
-  if (item.tool === "floor") return ui.tool === "floor" && ui.floorMaterial === item.floor;
+  if (item.tool === "floor") {
+    const styleOn = item.style ? ui.deckStyle === item.style : !ui.deckStyle;
+    return ui.tool === "floor" && ui.floorMaterial === item.floor && styleOn;
+  }
   return ui.tool === item.tool;
 }
 
 function applyToolItem(item) {
   ui.openFamily = null;
   ui.openMenu = null;
+  ui.openPanel = null;
+  ui.openChoice = null;
   if (item.wallRole) ui.wallRole = item.wallRole;
   if (item.floor) ui.floorMaterial = item.floor;
   if (item.action === "fit") fitView();
@@ -1180,9 +1557,10 @@ function applyToolItem(item) {
     scheduleSave();
     syncMeta();
   } else if (item.tool === "floor") {
+    ui.deckStyle = item.style || null;
     setTool("floor");
     const label = floorMaterial(ui.floorMaterial).label.toLowerCase();
-    setStatus(`Click the corners of the ${label}. Enter closes the outline.`);
+    setStatus(item.style ? `Click the corners of a ${item.style.toLowerCase()} deck.` : `Click the corners of the ${label}. Enter closes the outline.`);
   } else if (item.tool) setTool(item.tool);
   syncTools();
 }
@@ -1230,6 +1608,118 @@ function buildToolbar() {
     wrap.append(button, menu);
     bar.append(wrap);
   }
+  buildToolIcons();
+}
+
+function toolIcon(id) {
+  const marks = {
+    decking: '<rect x="3" y="5" width="18" height="14"/><path d="M3 9.5h18M3 14h18"/>',
+    splitter: '<rect x="3" y="4" width="18" height="16"/><path d="M12 4v16"/>',
+    "board-size": '<path d="M4 7h16M4 12h16M4 17h16"/><path d="M7 5v4M17 5v4"/>',
+    orientation: '<rect x="4" y="4" width="16" height="16"/><path d="M4 15 15 4M8 20 20 8"/>',
+    "one-board": '<rect x="3" y="9" width="18" height="6"/>',
+    herringbone: '<path d="M3 17 9 8l4 6 8-9"/>',
+    stairs: '<path d="M4 19h5v-5h5V9h6"/>',
+    beam: '<path d="M3 9h18M3 15h18"/>',
+    framing: '<path d="M6 4v16M12 4v16M18 4v16M4 4h16"/>',
+    railing: '<path d="M4 16h16M7 16V8M12 16V8M17 16V8M5 8h14"/>',
+    along: '<path d="M5 7h14M5 12h14M5 17h14"/>',
+    across: '<path d="M7 5v14M12 5v14M17 5v14"/>',
+    4: '<text x="12" y="16" text-anchor="middle" font-size="13" fill="currentColor" stroke="none">4</text>',
+    6: '<text x="12" y="16" text-anchor="middle" font-size="13" fill="currentColor" stroke="none">6</text>',
+    8: '<text x="12" y="16" text-anchor="middle" font-size="13" fill="currentColor" stroke="none">8</text>',
+    3: '<text x="12" y="16" text-anchor="middle" font-size="13" fill="currentColor" stroke="none">3</text>',
+    16: '<text x="12" y="16" text-anchor="middle" font-size="10" fill="currentColor" stroke="none">16</text>',
+    12: '<text x="12" y="16" text-anchor="middle" font-size="10" fill="currentColor" stroke="none">12</text>',
+  };
+  return `<svg viewBox="0 0 24 24" aria-hidden="true">${marks[id] || marks.decking}</svg>`;
+}
+
+function iconButton(tip, iconId) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "tip-btn";
+  button.dataset.tip = tip;
+  button.setAttribute("aria-label", tip);
+  button.innerHTML = toolIcon(iconId);
+  return button;
+}
+
+function choiceSelected(panelId, optionId, choice) {
+  if (panelId === "decking" && optionId === "board-size") return ui.boardInches === choice.inches;
+  if (panelId === "decking" && optionId === "orientation") return Boolean(ui.boardAcross) === Boolean(choice.across);
+  if (panelId === "stairs" && optionId === "stair-width") return ui.stairWidth === choice.width;
+  if (panelId === "framing" && optionId === "spacing") return ui.joistInches === choice.inches;
+  return false;
+}
+
+function buildToolIcons() {
+  const bar = document.getElementById("toolBar");
+  const row = document.createElement("div");
+  row.className = "tool-icon-row";
+  for (const panel of toolPanels()) {
+    const nest = document.createElement("div");
+    nest.className = "tool-nest";
+    const button = iconButton(panel.label, panel.id);
+    button.classList.add("tool-panel-btn");
+    button.dataset.panel = panel.id;
+    button.setAttribute("aria-haspopup", "menu");
+    button.setAttribute("aria-expanded", "false");
+    const menu = document.createElement("div");
+    menu.className = "tool-options";
+    menu.hidden = true;
+    menu.dataset.panel = panel.id;
+    for (const option of panel.options) {
+      const choice = iconButton(option.label, option.id);
+      choice.classList.add("tool-option");
+      choice.dataset.panel = panel.id;
+      choice.dataset.option = option.id;
+      choice.addEventListener("click", (event) => {
+        event.stopPropagation();
+        if (option.choices) {
+          ui.openChoice = ui.openChoice === option.id ? null : option.id;
+          syncTools();
+          return;
+        }
+        ui.openChoice = null;
+        ui.openPanel = null;
+        applyToolItem(option);
+      });
+      menu.append(choice);
+      if (!option.choices) continue;
+      const picks = document.createElement("div");
+      picks.className = "tool-choice-row";
+      picks.dataset.option = option.id;
+      picks.hidden = true;
+      for (const item of option.choices) {
+        const pick = iconButton(item.label, item.id);
+        pick.classList.add("tool-choice");
+        pick.dataset.panel = panel.id;
+        pick.dataset.option = option.id;
+        pick.dataset.choice = item.id;
+        pick.addEventListener("click", (event) => {
+          event.stopPropagation();
+          if (panel.id === "decking") applyBoardSetting(item);
+          else if (panel.id === "stairs") applyStairWidth(item);
+          else if (panel.id === "framing") applyJoistSpacing(item);
+          syncTools();
+        });
+        picks.append(pick);
+      }
+      menu.append(picks);
+    }
+    button.addEventListener("click", (event) => {
+      event.stopPropagation();
+      ui.openFamily = null;
+      ui.openMenu = null;
+      ui.openChoice = null;
+      ui.openPanel = ui.openPanel === panel.id ? null : panel.id;
+      syncTools();
+    });
+    nest.append(button, menu);
+    row.append(nest);
+  }
+  bar.append(row);
 }
 
 function syncTools() {
@@ -1254,6 +1744,32 @@ function syncTools() {
     const on = button.dataset.type ? button.dataset.type === ui.armed : button.dataset.floor === ui.floorMaterial && ui.tool === "floor";
     button.classList.toggle("is-armed", on);
     button.setAttribute("aria-pressed", on ? "true" : "false");
+  }
+  for (const panel of toolPanels()) {
+    const button = document.querySelector(`.tool-panel-btn[data-panel="${panel.id}"]`);
+    const menu = button?.parentElement?.querySelector(".tool-options");
+    if (!button || !menu) continue;
+    const open = ui.openPanel === panel.id;
+    button.classList.toggle("is-on", open || panel.options.some((option) => !option.choices && toolItemOn(option)));
+    button.setAttribute("aria-expanded", open ? "true" : "false");
+    menu.hidden = !open;
+    for (const option of panel.options) {
+      const choice = menu.querySelector(`.tool-option[data-option="${option.id}"]`);
+      if (choice) {
+        const on = option.choices ? ui.openChoice === option.id : toolItemOn(option);
+        choice.classList.toggle("is-on", on);
+        choice.setAttribute("aria-pressed", on ? "true" : "false");
+      }
+      const picks = menu.querySelector(`.tool-choice-row[data-option="${option.id}"]`);
+      if (picks) picks.hidden = ui.openChoice !== option.id;
+      for (const item of option.choices || []) {
+        const pick = menu.querySelector(`.tool-choice[data-option="${option.id}"][data-choice="${item.id}"]`);
+        if (!pick) continue;
+        const on = choiceSelected(panel.id, option.id, item);
+        pick.classList.toggle("is-on", on);
+        pick.setAttribute("aria-pressed", on ? "true" : "false");
+      }
+    }
   }
   for (const panel of document.querySelectorAll(".menu-panel")) {
     const menu = panel.parentElement;
@@ -1333,7 +1849,27 @@ function syncInspector() {
   if (sel.kind === "symbol") buildSymbolInspector(root, sel.id);
   else if (sel.kind === "floor") buildFloorInspector(root, sel.id);
   else if (sel.kind === "wall") buildWallInspector(root, sel.id);
-  else buildPhotoInspector(root, sel.id);
+  else if (sel.kind === "photo") buildPhotoInspector(root, sel.id);
+  else if (sel.kind === "beam") buildSpanInspector(root, "Beam", "One beam. Drag it to move the span.");
+  else if (sel.kind === "board") buildSpanInspector(root, "Decking board", "A board in the deck. A splitter divides the span.");
+  else if (sel.kind === "stair") buildSpanInspector(root, "Stairs", "A straight run. Treads are about 10 inches.");
+  else if (sel.kind === "railing") buildSpanInspector(root, "Railing", "A guard along the deck.");
+  else if (sel.kind === "framing") buildSpanInspector(root, "Joist layout", "One framing layout under the deck. Joists are not separate pieces.");
+}
+
+function buildSpanInspector(root, title, detail) {
+  const name = document.createElement("p");
+  name.className = "inspector-name";
+  name.textContent = title;
+  const note = document.createElement("p");
+  note.className = "group-note";
+  note.textContent = detail;
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.className = "text-btn";
+  remove.textContent = "Delete";
+  remove.addEventListener("click", deleteSelection);
+  root.append(name, note, remove);
 }
 
 function patchInspector(root) {
@@ -2087,6 +2623,11 @@ function hasContent() {
       doc.symbols.length ||
       doc.lines.length ||
       doc.photos.length ||
+      doc.beams.length ||
+      doc.boards.length ||
+      doc.stairs.length ||
+      doc.railings.length ||
+      doc.framing.length ||
       doc.projectName ||
       doc.clientName,
   );
@@ -2448,9 +2989,11 @@ function bind() {
     });
   }
   document.addEventListener("click", () => {
-    if (!ui.openFamily && !ui.openMenu) return;
+    if (!ui.openFamily && !ui.openMenu && !ui.openPanel) return;
     ui.openFamily = null;
     ui.openMenu = null;
+    ui.openPanel = null;
+    ui.openChoice = null;
     syncTools();
   });
   document.getElementById("tabQuote").addEventListener("click", () => showSideTab("quote"));

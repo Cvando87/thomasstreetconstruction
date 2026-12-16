@@ -86,7 +86,7 @@ function summarize(doc) {
     if (!text.endsWith(".")) text += ".";
     text += ` Floors: ${joinList(floorBits)}.`;
   }
-  if (!walls.length && !Object.keys(symbols).length && !(doc.floors || []).length) {
+  if (!walls.length && !Object.keys(symbols).length && !(doc.floors || []).length && !(doc.beams || []).length && !(doc.stairs || []).length && !(doc.boards || []).length && !(doc.railings || []).length) {
     text = `${sheetLabel(doc.sheet)}. Nothing drawn yet.`;
   }
 

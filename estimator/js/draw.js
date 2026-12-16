@@ -76,15 +76,18 @@ function pointBounds(points) {
   return { minX, minY, maxX, maxY };
 }
 
-function drawStraightBoards(ctx, points) {
+function drawStraightBoards(ctx, points, floor) {
   ctx.beginPath();
   ctx.strokeStyle = INK;
   ctx.lineWidth = 0.045;
   const a = points[0];
   const b = points[1];
   const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-  const nx = -(b.y - a.y) / len;
-  const ny = (b.x - a.x) / len;
+  const deck = floor?.material === "deck";
+  const across = deck && floor.boardAcross;
+  const nx = across ? (b.x - a.x) / len : -(b.y - a.y) / len;
+  const ny = across ? (b.y - a.y) / len : (b.x - a.x) / len;
+  const spacing = deck ? Math.max(0.25, (floor.boardInches || 6) / 12) : 0.5;
   let min = Infinity;
   let max = -Infinity;
   for (const point of points) {
@@ -92,7 +95,7 @@ function drawStraightBoards(ctx, points) {
     min = Math.min(min, t);
     max = Math.max(max, t);
   }
-  for (let t = min + 0.5; t < max; t += 0.5) {
+  for (let t = min + spacing; t < max; t += spacing) {
     ctx.moveTo(nx * t - ny * 80, ny * t + nx * 80);
     ctx.lineTo(nx * t + ny * 80, ny * t - nx * 80);
   }
@@ -129,11 +132,131 @@ function drawHerringbone(ctx, points) {
 
 function drawFloorPattern(ctx, floor, points) {
   const style = String(floor.style || "").toLowerCase();
-  if (floor.material === "hardwood" && style === "herringbone") {
+  if (style === "herringbone" && (floor.material === "hardwood" || floor.material === "deck")) {
     drawHerringbone(ctx, points);
     return;
   }
-  if (floor.material === "deck" || floor.material === "hardwood") drawStraightBoards(ctx, points);
+  if (floor.material === "deck" || floor.material === "hardwood") drawStraightBoards(ctx, points, floor);
+}
+
+function hatchLines(ctx, points, dirX, dirY, spacing, style) {
+  const len = Math.hypot(dirX, dirY) || 1;
+  const jx = dirX / len;
+  const jy = dirY / len;
+  const sx = -jy;
+  const sy = jx;
+  let min = Infinity;
+  let max = -Infinity;
+  for (const point of points) {
+    const t = point.x * sx + point.y * sy;
+    min = Math.min(min, t);
+    max = Math.max(max, t);
+  }
+  ctx.beginPath();
+  ctx.strokeStyle = style.stroke;
+  ctx.lineWidth = style.width;
+  for (let t = min + spacing; t < max; t += spacing) {
+    ctx.moveTo(sx * t - jx * 80, sy * t - jy * 80);
+    ctx.lineTo(sx * t + jx * 80, sy * t + jy * 80);
+  }
+  ctx.stroke();
+}
+
+function drawJoistLayout(ctx, floor, inches) {
+  const points = floor.points || [];
+  if (points.length < 2) return;
+  const a = points[0];
+  const b = points[1];
+  const edgeX = b.x - a.x;
+  const edgeY = b.y - a.y;
+  const dirX = floor.boardAcross ? edgeX : -edgeY;
+  const dirY = floor.boardAcross ? edgeY : edgeX;
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(points[0].x, points[0].y);
+  for (let i = 1; i < points.length; i += 1) ctx.lineTo(points[i].x, points[i].y);
+  ctx.closePath();
+  ctx.clip();
+  hatchLines(ctx, points, dirX, dirY, Math.max(0.75, (inches || 16) / 12), { stroke: "#3E4C5E", width: 0.07 });
+  ctx.restore();
+}
+
+function drawSpanBoard(ctx, board) {
+  const a = board.a;
+  const b = board.b;
+  if (!a || !b) return;
+  const len = Math.hypot(b.x - a.x, b.y - a.y);
+  if (len < 0.05) return;
+  const w = Math.max(0.2, (board.inches || 6) / 12) / 2;
+  const nx = (-(b.y - a.y) / len) * w;
+  const ny = ((b.x - a.x) / len) * w;
+  ctx.beginPath();
+  ctx.moveTo(a.x + nx, a.y + ny);
+  ctx.lineTo(b.x + nx, b.y + ny);
+  ctx.lineTo(b.x - nx, b.y - ny);
+  ctx.lineTo(a.x - nx, a.y - ny);
+  ctx.closePath();
+  ctx.fillStyle = board.kind === "splitter" ? "#C4B29A" : "#E7D7C3";
+  ctx.fill();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 0.04;
+  ctx.stroke();
+}
+
+function drawBeamMark(ctx, beam, selected) {
+  const a = beam.a;
+  const b = beam.b;
+  if (!a || !b) return;
+  const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+  const nx = (-(b.y - a.y) / len) * 0.16;
+  const ny = ((b.x - a.x) / len) * 0.16;
+  ctx.beginPath();
+  ctx.moveTo(a.x + nx, a.y + ny);
+  ctx.lineTo(b.x + nx, b.y + ny);
+  ctx.moveTo(a.x - nx, a.y - ny);
+  ctx.lineTo(b.x - nx, b.y - ny);
+  ctx.strokeStyle = selected ? SELECT : INK;
+  ctx.lineWidth = 0.08;
+  ctx.stroke();
+}
+
+function drawStairMark(ctx, stair, selected) {
+  const a = stair.a;
+  const b = stair.b;
+  if (!a || !b) return;
+  const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+  const tx = (b.x - a.x) / len;
+  const ty = (b.y - a.y) / len;
+  const half = (stair.width || 3) / 2;
+  const nx = -ty * half;
+  const ny = tx * half;
+  ctx.beginPath();
+  ctx.moveTo(a.x + nx, a.y + ny);
+  ctx.lineTo(b.x + nx, b.y + ny);
+  ctx.lineTo(b.x - nx, b.y - ny);
+  ctx.lineTo(a.x - nx, a.y - ny);
+  ctx.closePath();
+  ctx.fillStyle = "#F4F1EC";
+  ctx.fill();
+  ctx.strokeStyle = selected ? SELECT : INK;
+  ctx.lineWidth = selected ? 0.1 : 0.06;
+  ctx.stroke();
+  ctx.beginPath();
+  for (let d = 10 / 12; d < len - 0.05; d += 10 / 12) {
+    ctx.moveTo(a.x + tx * d + nx, a.y + ty * d + ny);
+    ctx.lineTo(a.x + tx * d - nx, a.y + ty * d - ny);
+  }
+  ctx.stroke();
+}
+
+function drawRailingMark(ctx, rail, selected) {
+  if (!rail.a || !rail.b) return;
+  ctx.beginPath();
+  ctx.moveTo(rail.a.x, rail.a.y);
+  ctx.lineTo(rail.b.x, rail.b.y);
+  ctx.strokeStyle = selected ? SELECT : NAVY;
+  ctx.lineWidth = 0.12;
+  ctx.stroke();
 }
 
 function drawFloor(ctx, floor, zoom, selected) {
@@ -492,6 +615,13 @@ function drawDraft(ctx, draft, zoom) {
   ctx.fillStyle = "rgba(27, 42, 65, 0.04)";
   ctx.lineWidth = 0.28;
   ctx.setLineDash([0.35, 0.22]);
+  if (draft.a && draft.cursor && draft.kind !== "poly" && draft.kind !== "floor" && draft.kind !== "rect") {
+    ctx.beginPath();
+    ctx.moveTo(draft.a.x, draft.a.y);
+    ctx.lineTo(draft.cursor.x, draft.cursor.y);
+    ctx.stroke();
+    drawSegmentLabel(ctx, zoom, draft.a, draft.cursor);
+  }
   if ((draft.kind === "poly" || draft.kind === "floor") && draft.points.length) {
     ctx.beginPath();
     ctx.moveTo(draft.points[0].x, draft.points[0].y);
@@ -671,6 +801,20 @@ export function drawPlan(ctx, width, height, view, doc, options = {}) {
   for (const floor of doc.floors || []) {
     drawFloor(ctx, floor, zoom, selection?.kind === "floor" && selection.id === floor.id);
   }
+  for (const frame of doc.framing || []) {
+    const floor = (doc.floors || []).find((item) => item.id === frame.floorId);
+    if (floor) drawJoistLayout(ctx, floor, frame.inches);
+  }
+  for (const board of doc.boards || []) drawSpanBoard(ctx, board);
+  for (const beam of doc.beams || []) {
+    drawBeamMark(ctx, beam, selection?.kind === "beam" && selection.id === beam.id);
+  }
+  for (const stair of doc.stairs || []) {
+    drawStairMark(ctx, stair, selection?.kind === "stair" && selection.id === stair.id);
+  }
+  for (const rail of doc.railings || []) {
+    drawRailingMark(ctx, rail, selection?.kind === "railing" && selection.id === rail.id);
+  }
   for (const wall of doc.walls || []) {
     drawWall(ctx, wall, zoom, selection?.kind === "wall" && selection.id === wall.id);
   }
@@ -701,7 +845,7 @@ export function drawPlan(ctx, width, height, view, doc, options = {}) {
   drawRuler(ctx, width, height, view);
   drawScaleBar(ctx, width, height, view);
 
-  const empty = !(doc.walls || []).length && !(doc.floors || []).length && !(doc.symbols || []).length && !planPhotos.length && !options.draft;
+  const empty = !(doc.walls || []).length && !(doc.floors || []).length && !(doc.symbols || []).length && !(doc.beams || []).length && !(doc.stairs || []).length && !(doc.boards || []).length && !(doc.railings || []).length && !planPhotos.length && !options.draft;
   if (empty && !options.exportMode) {
     ctx.save();
     ctx.fillStyle = "#5B636E";
