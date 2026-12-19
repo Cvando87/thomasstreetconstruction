@@ -2,7 +2,7 @@
 
 This file is the log for the browser plan-and-estimate prototype. A later reader with no chat history should be able to open the build, see what is in the code, and check unfinished work.
 
-Recorded 2026-12-19 from the code on `cursor/home-design-estimator-bc75` (through commit `5ab426b`) and from opening the served page. Features that were requested and are not in the code are marked unverified. Do not treat a request as shipped unless a check below still passes.
+Recorded 2026-12-19 from the code on `cursor/home-design-estimator-bc75` and from opening the served page. A click-through of the phone requests was done the same day, through commit `d6ca0cb`. Items that check marked missing or partial are recorded below with that date. Do not treat a request as shipped unless a check below still passes.
 
 ## What this build is
 
@@ -56,11 +56,13 @@ Checked in the browser on 2026-12-19 against `npx serve estimator` at a 1440 by 
 - One tool bar. Tabs, left to right: Select, Walls, Flooring, Components, View, Photos.
 - Photos is on that bar. Its flyout item is “Photo on the plan.” The header still has a separate Photos menu with the same action.
 - The lower Products grid and the Trade components grid are gone. The left list now holds only Electrical (outlet, switch, light) and Plumbing (sink, toilet, hose bib).
-- Flooring’s flyout still offers Decking, Hardwood, Tile, and Stone.
-- Components’ flyout still offers Cabinet, Window, Door, Garage door, and Front entry, so those marks can still be placed after the grids were removed.
+- Flooring’s flyout still offers Decking, Hardwood, Tile, and Stone. Those items are text labels. Partial, checked 2026-12-19.
+- Components’ flyout still offers Cabinet, Window, Door, Garage door, and Front entry as text labels, so those marks can still be placed after the grids were removed. Partial, checked 2026-12-19.
 - Right side tabs are Quote and Edit. There is no Notes tab.
+- The sheet is a white 2D plan with black walls and no 3D view. The Chief Architect look is only partly matched, checked 2026-12-19.
+- Phone editing was checked at 390 width only, on 2026-12-19. Plan, Tools, Quote, and Edit switched the sheet, and an outlet placed from Tools snapped to a wall. Tablet width was not checked on its own.
 
-Not re-checked in this pass: phone and tablet sheet switching, hover tooltips, herringbone drawing, deck split, PDF page contents. Those items are listed from the code and from earlier commits.
+Also checked on 2026-12-19 by using the tools: snap and auto-rotate, the Edit menu, interior walls on an exterior run, floor corner and side drags, herringbone hardwood, the decking options panel, splitter, beam, framing joists, stairs, hover names on the icon tools, and a portrait PDF that can include a plan photo.
 
 ## Notes log
 
@@ -98,15 +100,26 @@ Commit `5ab426b`. Removed the Products grid and the Trade components grid. Added
 
 Added `estimator/BUILD.md` and a pointer in `estimator/index.html`. No estimator behavior change.
 
-### Requested, not in the code
+### 2026-12-19 — Phone requests checked on the served page
 
-These were asked for on this prototype. The code on this branch does not implement them. Treat them as unverified until a later pass adds them and this log is updated.
+The served estimator was opened and the tools were used. Results below replace the earlier unverified marks.
 
-- Photo camera cone. A plan photo is a numbered circle. `draw.js` has no cone.
-- Clicking a photo opens the picture. Selecting a photo opens Edit with the caption note. The picture itself shows in the Quote photo tray, not from the plan mark.
-- Picture note spots and scope-of-work spots on a photo.
-- Freeform notes tab under a selected object. Scope lines have a Notes field. That field is a scope line, not an object notes tab.
-- Landscape PDF. `pdf.js` builds `format: "letter"`, which is portrait. Order is header, plan image, summary, scope table, then photos. There is no landscape layout and no photo cones, picture scope entries, or freeform object notes on the PDF.
+Missing, checked 2026-12-19:
+
+- Camera cone. A plan photo is a numbered circle. Placing one and clicking it showed no direction cone.
+- Click a photo mark to open the picture. Selecting the mark opened Edit with “Photo mark” and no picture. The Quote photo tray did show the image. The exported PDF listed the photo as plan mark 1.
+- Picture note and scope spots. Clicking the photo mark showed no note spot and no scope-of-work spot for what is in the picture.
+- Freeform notes tab on a selected object. A selected cabinet, floor, and photo still showed only Quote and Edit. Scope lines still have a Notes field. That field is a scope line.
+- Landscape PDF. File, Export PDF wrote letter portrait, 612 by 792 points. The plan is above the scope. There is no landscape page.
+- Gmail link access. No Gmail field and no share link. There is also no sign-in.
+- Voice notes. No record control.
+- Expandable stickers. No sticker control.
+
+Partial, checked 2026-12-19:
+
+- Flooring and Components still use text labels. Flooring opens Decking, Hardwood, Tile, and Stone. Components opens Cabinet, Window, Door, Garage door, and Front entry. The decking, stairs, beam, framing, and railing icons do show a name on hover.
+- The Chief Architect look is only partly matched. The sheet is a white 2D plan with a foot grid, black walls, and gray fills, and there is no 3D view. It is not a full Chief Architect workspace.
+- Phone editing was checked at 390 width only. The sheet switched among Plan, Tools, Quote, and Edit, and an outlet placed from Tools snapped to a wall. A physical phone and a separate tablet pass were not used.
 
 ## Task list
 
@@ -133,14 +146,17 @@ These were asked for on this prototype. The code on this branch does not impleme
 
 | Item | How to check when it is done |
 | --- | --- |
-| Voice notes | A later reader can record or attach a voice note in the build, reload, and hear or read it back. Not in the code now. |
-| Expandable stickers | A later reader can place a sticker, expand it, and see the extra content. Not in the code now. |
-| Emailed Gmail link access | A later reader can open a project from a link sent by Gmail. Not in the code now. The app has no account, no mail, and no share link. |
-| Photo camera cone | Place a photo, draw the direction it was taken from, reload, and see the cone on the plan. |
-| Picture opens on click | Click a plan photo mark and see the picture. |
-| Picture note and scope spots | On a photo, add a note and a scope entry about what is in the picture. |
-| Freeform notes tab | Select any plan object and edit notes that are not scope lines. |
-| Landscape PDF | Export and confirm a landscape page, plan at the top, scope, pictures with cones, photo notes and scope entries, and object notes on the right. |
+| Voice notes | Missing, checked 2026-12-19. No record control. Done when a later reader can record or attach a voice note, reload, and hear or read it back. |
+| Expandable stickers | Missing, checked 2026-12-19. No sticker control. Done when a later reader can place a sticker, expand it, and see the extra content. |
+| Emailed Gmail link access | Missing, checked 2026-12-19. No Gmail field and no share link. Done when a later reader can open a project from a link sent by Gmail. |
+| Photo camera cone | Missing, checked 2026-12-19. The plan mark is a numbered circle. Done when placing a photo draws the direction it was taken from, and the cone is still there after reload. |
+| Picture opens on click | Missing, checked 2026-12-19. Clicking the plan mark did not open the picture. The tray shows the image. Done when a click on the plan mark opens the picture. |
+| Picture note and scope spots | Missing, checked 2026-12-19. Done when a photo has a place for a note and a scope entry about what is in the picture. |
+| Freeform notes tab | Missing, checked 2026-12-19. Selected objects showed Quote and Edit only. Done when selecting a plan object opens notes that are not scope lines. |
+| Landscape PDF | Missing, checked 2026-12-19. Export was letter portrait, 612 by 792. Done when export is landscape, with the plan at the top and scope, pictures, and notes on the right. |
+| Product icons | Partial, checked 2026-12-19. Flooring and Components still use text labels. Done when those labels are icons and hover shows the product name. |
+| Chief Architect look | Partial, checked 2026-12-19. The sheet is a 2D plan with no 3D view, and the Chief Architect look is only partly matched. |
+| Phone and tablet editing | Partial, checked 2026-12-19 at 390 width only. Done when the same editing is checked on a tablet width as well. |
 
 ## Troubleshooting
 
